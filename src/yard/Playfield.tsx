@@ -1,0 +1,258 @@
+import { useEffect, useRef, type PointerEvent } from 'react';
+import { hitAt, layout, paintYard, loadSprites, type Aim, type Layout } from './art';
+import { advance, type Phase, type SiteId, sites, type Yard } from './game';
+
+import type { Dirt, Paint } from './garage';
+
+interface Props {
+  site: SiteId;
+  paint: Paint;
+  dirt: Dirt;
+  yard: Yard;
+  paused: boolean;
+  onStep: (previous: Phase) => void;
+  onDig: (spot?: number) => void;
+  onHorn: () => void;
+  hornSequence: number;
+  onWhale: (animal: 'humpback' | 'snail', cue?: 'blow' | 'splash') => void;
+}
+
+export function Playfield({
+  site,
+  paint,
+  dirt,
+  yard,
+  paused,
+  onStep,
+  onDig,
+  onHorn,
+  hornSequence,
+  onWhale,
+}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    geometry = useRef<Layout | undefined>(undefined);
+  const horn = useRef({ sequence: 0, at: -10000 });
+  const sceneTime = useRef(0);
+  const whaleAt = useRef(-10000);
+  const whaleCalls = useRef(0);
+  const whaleTarget = useRef<HTMLButtonElement>(null);
+  const snailTarget = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const aim = useRef<Aim | undefined>(undefined);
+  const hit = (event: PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return geometry.current && hitAt(geometry.current, event.clientX - rect.left, event.clientY - rect.top);
+  };
+  const cancelDrag = () => {
+    drag.current = null;
+    aim.current = undefined;
+    canvas.current?.dispatchEvent(new Event('yard-action'));
+  };
+
+  useEffect(() => {
+    if (hornSequence !== horn.current.sequence)
+      horn.current = { sequence: hornSequence, at: sceneTime.current };
+  }, [hornSequence]);
+
+  useEffect(() => {
+    const el = canvas.current,
+      c = el?.getContext('2d');
+    if (!el || !c) return;
+    const art = loadSprites(site);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0,
+      timer = 0,
+      last = 0,
+      drawn = -100,
+      idleTime = 0,
+      w = 0,
+      h = 0,
+      dpr = 1;
+    function draw() {
+      if (!geometry.current || !c) return;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      const whale = paintYard(
+        c,
+        geometry.current,
+        yard,
+        site,
+        art,
+        sceneTime.current,
+        sceneTime.current - horn.current.at,
+        motion.matches,
+        paint,
+        dirt,
+        aim.current,
+        sceneTime.current - whaleAt.current,
+        whaleCalls.current,
+      );
+      if (whale && whaleTarget.current && snailTarget.current) {
+        const { left, top, width, height, frame, snailX, snailY } = whale;
+        whaleTarget.current.dataset.frame = String(frame);
+        whaleTarget.current.dataset.clip = whale.clip;
+        const whaleRect = whaleTarget.current.style,
+          snailRect = snailTarget.current.style;
+        whaleRect.left = left + width * 0.18 + 'px';
+        whaleRect.top = top + height * 0.47 + 'px';
+        whaleRect.width = width * 0.78 + 'px';
+        whaleRect.height = Math.max(44, height * 0.34) + 'px';
+        const snailSize = Math.max(44, width * 0.16);
+        snailRect.left = left + width * snailX - snailSize / 2 + 'px';
+        snailRect.top = top + height * snailY - snailSize / 2 + 'px';
+        snailRect.width = snailRect.height = snailSize + 'px';
+      }
+    }
+    function resize() {
+      const rect = el!.getBoundingClientRect();
+      w = rect.width;
+      h = rect.height;
+      if (!w || !h) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      el!.width = Math.round(w * dpr);
+      el!.height = Math.round(h * dpr);
+      geometry.current = layout(w, h, site);
+      draw();
+    }
+    function animate(now: number) {
+      if (document.hidden || paused) return;
+      const delta = last ? Math.min(now - last, 120) : 0;
+      last = now;
+      sceneTime.current += delta;
+      const previous = yard.phase;
+      const changed = advance(yard, delta);
+      if (changed) onStep(previous);
+      const resting = yard.phase === 'ready' || yard.phase === 'holding';
+      if (now - drawn >= (resting ? 40 : 22) || changed) {
+        draw();
+        drawn = now;
+      }
+      idleTime = resting ? idleTime + delta : 0;
+      const responding =
+        sceneTime.current - horn.current.at < (motion.matches ? 700 : 2150) ||
+        (!motion.matches && sceneTime.current - whaleAt.current < 2200);
+      if (!resting || responding || idleTime < (motion.matches ? 0 : 1500))
+        frame = requestAnimationFrame(animate);
+      else if (!motion.matches)
+        timer = window.setTimeout(() => {
+          frame = requestAnimationFrame(animate);
+        }, 90);
+    }
+    function wake() {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      last = 0;
+      idleTime = 0;
+      draw();
+      if (!paused && !document.hidden) frame = requestAnimationFrame(animate);
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    Object.values(art).forEach((img) => img.addEventListener('load', draw));
+    document.addEventListener('visibilitychange', wake);
+    motion.addEventListener('change', wake);
+    el.addEventListener('yard-action', wake);
+    resize();
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      Object.values(art).forEach((img) => img.removeEventListener('load', draw));
+      document.removeEventListener('visibilitychange', wake);
+      motion.removeEventListener('change', wake);
+      el.removeEventListener('yard-action', wake);
+    };
+  }, [yard, site, paint, dirt, paused, onStep]);
+
+  // A button or keyboard action also wakes a resting reduced-motion canvas.
+  useEffect(() => {
+    canvas.current?.dispatchEvent(new Event('yard-action'));
+  }, [yard.phase, hornSequence]);
+
+  return (
+    <div className="yard-scenery">
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={
+          site === 'cove'
+            ? yard.rescue === 'free'
+              ? 'A humpback and a sea snail swimming in the cove.'
+              : 'A humpback and a sea snail on a sandbank beside the digger. Dig a channel to the sea.'
+            : 'An excavator, a pile of ' + sites[site].material + ' and a dump truck at ' + sites[site].name
+        }
+        onPointerDown={(e) => {
+          if (paused || !e.isPrimary || e.button !== 0 || drag.current) return;
+          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d || d.id !== e.pointerId || paused || (yard.phase !== 'ready' && yard.phase !== 'holding'))
+            return;
+          if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
+          const started = !d.moved;
+          d.moved = true;
+          const target = hit(e);
+          aim.current = typeof target === 'number' ? { spot: target } : undefined;
+          if (started || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            canvas.current?.dispatchEvent(new Event('yard-action'));
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current;
+          if (!d || d.id !== e.pointerId) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          cancelDrag();
+          if (
+            paused ||
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          )
+            return;
+          const target = hit(e);
+          if (target === 'cab' && !d.moved) onHorn();
+          else onDig(typeof target === 'number' ? target : undefined);
+        }}
+        onPointerCancel={(e) => {
+          if (drag.current?.id === e.pointerId) cancelDrag();
+        }}
+        onLostPointerCapture={(e) => {
+          if (drag.current?.id === e.pointerId) cancelDrag();
+        }}
+      />
+      {site === 'cove' && (
+        <>
+          <button
+            ref={whaleTarget}
+            className="cove-animal-target"
+            aria-label="Humpback whale"
+            title="Humpback whale"
+            onClick={() => {
+              if (paused) return;
+              if (sceneTime.current - whaleAt.current < 380) return;
+              whaleAt.current = sceneTime.current;
+              whaleCalls.current++;
+              canvas.current?.dispatchEvent(new Event('yard-action'));
+              onWhale(
+                'humpback',
+                whaleCalls.current % 2 ? 'blow' : yard.rescue === 'free' ? 'splash' : undefined,
+              );
+            }}
+          />
+          <button
+            ref={snailTarget}
+            className="cove-animal-target"
+            aria-label="Find the sea snail"
+            title="Sea snail"
+            onClick={() => {
+              if (!paused) onWhale('snail');
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}

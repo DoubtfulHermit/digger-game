@@ -1,5 +1,5 @@
 {
-  "name": "Digger Simulator",
-  "description": "A 2D digger simulator where you control a digger arm with 4 levers to dig and move sand.",
+  "name": "Little Digger",
+  "description": "Dig, wash and build across four little job sites. Clear a sandy channel to help a humpback whale and a tiny sea snail swim home.",
   "requestFramePermissions": []
 }

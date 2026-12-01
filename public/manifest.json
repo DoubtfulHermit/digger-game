@@ -1,26 +1,16 @@
 {
-  "name": "Digger",
-  "short_name": "Digger",
-  "description": "Excavator sandbox game",
+  "name": "Little Digger",
+  "short_name": "Little Digger",
+  "description": "Dig, wash and build across four little job sites. Clear a sandy channel to help a humpback whale and a tiny sea snail swim home.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
-  "orientation": "landscape",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8f2df",
+  "theme_color": "#f8f2df",
   "icons": [
-    {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

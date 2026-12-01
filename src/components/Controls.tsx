@@ -64,7 +64,7 @@ export function KidsLever({
     <div className="flex flex-col items-center">
       {/* Large lever track */}
       <div 
-        className="relative h-48 w-28 bg-neutral-900 rounded-full border-4 border-neutral-700 shadow-[inset_0_4px_12px_rgba(0,0,0,0.5)] overflow-visible flex justify-center"
+        className="sim-lever-track relative h-48 w-28 bg-neutral-900 rounded-full border-4 border-neutral-700 shadow-[inset_0_4px_12px_rgba(0,0,0,0.5)] overflow-visible flex justify-center"
         style={{
           boxShadow: isPressed 
             ? `inset 0 4px 12px rgba(0,0,0,0.5), 0 0 30px ${c.glowColor} 0.4)`
@@ -81,6 +81,8 @@ export function KidsLever({
         {/* Invisible range input */}
         <input
           type="range"
+          aria-label={name}
+          aria-orientation="vertical"
           min="-1"
           max="1"
           step="0.01"
@@ -89,16 +91,19 @@ export function KidsLever({
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onBlur={handlePointerUp}
+          onKeyUp={e => { if (e.key.startsWith('Arrow')) handlePointerUp(); }}
           className="absolute inset-0 w-full h-full opacity-0 cursor-ns-resize z-10"
           style={{ writingMode: 'vertical-lr', direction: 'rtl', touchAction: 'none' }}
         />
 
         {/* Large colorful knob with scale animation */}
         <div
-          className={`absolute w-28 h-28 bg-gradient-to-b ${c.color} rounded-full shadow-[0_12px_24px_rgba(0,0,0,0.5)] border-4 ${c.borderColor} pointer-events-none transition-all duration-75 flex items-center justify-center`}
+          className={`sim-lever-knob absolute w-28 h-28 bg-gradient-to-b ${c.color} rounded-full shadow-[0_12px_24px_rgba(0,0,0,0.5)] border-4 ${c.borderColor} pointer-events-none transition-all duration-75 flex items-center justify-center`}
           style={{
             top: '50%',
-            transform: `translate(0, calc(-50% + ${-val * 48}px)) scale(${isPressed ? 1.15 : 1})`,
+            transform: `translate(0, calc(-50% + ${-val} * var(--sim-lever-travel, 48px))) scale(${isPressed ? 1.15 : 1})`,
             boxShadow: glowIntensity > 0.1
               ? `0 12px 24px rgba(0,0,0,0.5), 0 0 ${20 + glowIntensity * 30}px ${c.glowColor} ${0.5 + glowIntensity * 0.5})`
               : '0 12px 24px rgba(0,0,0,0.5)',
@@ -168,7 +173,7 @@ export function DriveLever({ isKidsMode }: { isKidsMode?: boolean }) {
     <div className="flex flex-col items-center">
       {/* Large lever track */}
       <div 
-        className="relative h-48 w-28 bg-neutral-900 rounded-full border-4 border-neutral-700 shadow-[inset_0_4px_12px_rgba(0,0,0,0.5)] overflow-visible flex justify-center"
+        className="sim-lever-track relative h-48 w-28 bg-neutral-900 rounded-full border-4 border-neutral-700 shadow-[inset_0_4px_12px_rgba(0,0,0,0.5)] overflow-visible flex justify-center"
         style={{
           boxShadow: isPressed 
             ? `inset 0 4px 12px rgba(0,0,0,0.5), 0 0 30px ${c.glowColor} 0.4)`
@@ -185,6 +190,8 @@ export function DriveLever({ isKidsMode }: { isKidsMode?: boolean }) {
         {/* Invisible range input */}
         <input
           type="range"
+          aria-label="Drive"
+          aria-orientation="vertical"
           min="-1"
           max="1"
           step="0.01"
@@ -193,16 +200,19 @@ export function DriveLever({ isKidsMode }: { isKidsMode?: boolean }) {
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onBlur={handlePointerUp}
+          onKeyUp={e => { if (e.key.startsWith('Arrow')) handlePointerUp(); }}
           className="absolute inset-0 w-full h-full opacity-0 cursor-ns-resize z-10"
           style={{ writingMode: 'vertical-lr', direction: 'rtl', touchAction: 'none' }}
         />
 
         {/* Large colorful knob with scale animation */}
         <div
-          className={`absolute w-28 h-28 bg-gradient-to-b ${c.color} rounded-full shadow-[0_12px_24px_rgba(0,0,0,0.5)] border-4 ${c.borderColor} pointer-events-none transition-all duration-75 flex items-center justify-center`}
+          className={`sim-lever-knob absolute w-28 h-28 bg-gradient-to-b ${c.color} rounded-full shadow-[0_12px_24px_rgba(0,0,0,0.5)] border-4 ${c.borderColor} pointer-events-none transition-all duration-75 flex items-center justify-center`}
           style={{
             top: '50%',
-            transform: `translate(0, calc(-50% + ${-val * 48}px)) scale(${isPressed ? 1.15 : 1})`,
+            transform: `translate(0, calc(-50% + ${-val} * var(--sim-lever-travel, 48px))) scale(${isPressed ? 1.15 : 1})`,
             boxShadow: glowIntensity > 0.1
               ? `0 12px 24px rgba(0,0,0,0.5), 0 0 ${20 + glowIntensity * 30}px ${c.glowColor} ${0.5 + glowIntensity * 0.5})`
               : '0 12px 24px rgba(0,0,0,0.5)',

@@ -1,36 +1,31 @@
-# Digger
+# Little Digger
 
-A small, modern browser-based 3D sandbox to dig, build and explore a voxel-like world.
+A touch-first excavator game for preschoolers. Tap or drag across a pile to choose where to scoop. Drop the material back onto the pile to build a hill, or tip it into the truck. The large **Scoop!** and **Tip in!** button can do the whole job. Three scoops fill one truck.
 
-- Clean, minimal demo using Vite + React + TypeScript
-- Lightweight textures and simple mechanics
+## Playing together
 
-## Quick Start
+- Build a sandcastle in Pinewood Pit, a stone tower in Pebble Canyon or a snowman in Snowy Pass. Each project grows over three truck trips.
+- After two deliveries, visit Whale Cove. A blue humpback and a tiny sea snail are stranded on wet sand. Each bucket tipped into the truck opens part of a channel. On the third tip, the whale swims back to sea. Tap the snail on his tail to see her up close. **Rescue again** starts a fresh rescue and keeps earned finds and colors.
+- In the garage, pick new digger paint as it unlocks at 1, 3, 5, 8 and 12 deliveries. Open **Wash** and tap or swipe the mud off either vehicle. Use **Finds** to look again at animals you have spotted and treasures you have dug up.
+- The animals idle on their own. Tap the bear to see it walk and sniff, the hare to make it leap, or the whale to see it blow. A second tap makes the rescued whale splash its tail. Tap the snail in her close-up to see her tuck in and peek out. Beep the horn and the robin flies off the cab. Sparkles mark buried finds. Each site has three, available from the start, after one delivery and after three.
+- Each device remembers its sites, truck loads, colors, mud and finds. Open `/?play=whale-rescue` to try the rescue immediately in a practice session with its own temporary progress.
 
-Install dependencies and run the dev server:
-
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:5173 in your browser.
-
-## Features
-
-- Real-time terrain and digging
-- Simple hydraulic and bucket mechanics
-- First-person / free-fly camera controls
+**Pause** opens sound and optional spoken counting. **Original 3D cab** opens the manual Three.js excavator with keyboard driving, hydraulic levers and its free-fly camera. The play yard supports portrait and landscape, touch, mouse, keyboard and reduced motion. Production builds can be cached for offline play on HTTPS or localhost.
 
 ## Development
 
-- `npm run build` — create production bundle
-- `npm run preview` — locally preview production build
+```sh
+npm ci
+npm run dev
+```
 
-## Contributing
+Open the address printed by Vite. Run the tests, type checker and production build with the following commands.
 
-Contributions and issues are welcome. Create a PR or open an issue on the repo.
+```sh
+npm test
+npm run lint
+npm run build
+npm run preview
+```
 
-## License
-
-MIT — see LICENSE for details.
+Nunito is distributed under the SIL Open Font License in [public/fonts/OFL-Nunito.txt](public/fonts/OFL-Nunito.txt).
