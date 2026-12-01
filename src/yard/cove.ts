@@ -14,14 +14,16 @@ function channel(c: Context, w: number, h: number, pile: Point, compact: boolean
   const start = { x: w * (compact ? 0.63 : 0.7), y: h * 0.525 };
   const bend = w * (compact ? 0.28 : 0.11);
   const unit = Math.min(w, h);
+  const endX = Math.min(pile.x, w - unit * 0.35);
   const sample = (t: number) => ({
-    x: mix(start.x, pile.x, t) - Math.sin(t * Math.PI) * bend + Math.sin(t * Math.PI * 2) * unit * 0.025,
+    x: mix(start.x, endX, t) - Math.sin(t * Math.PI) * bend + Math.sin(t * Math.PI * 2) * unit * 0.025,
     y: mix(start.y, pile.y, t),
   });
   const point = (t: number, side: number, width: number) => {
     const p = sample(t);
+    const halfWidth = unit * (0.069 + t * 0.207);
     const ripple = 1 + 0.073 * Math.sin(t * 40 + side) + 0.04 * Math.sin(t * 77 + side);
-    return { x: p.x + side * (0.023 + t * 0.069) * unit * width * ripple, y: p.y };
+    return { x: p.x + side * halfWidth * width * ripple, y: p.y };
   };
   function ribbon(end: number, width: number, color: string | CanvasGradient) {
     c.beginPath();
@@ -40,24 +42,32 @@ function channel(c: Context, w: number, h: number, pile: Point, compact: boolean
     c.fillStyle = color;
     c.fill();
   }
-  ribbon(1, 1.13, '#ffe4a8');
-  ribbon(1, 1, '#c7955b');
-  ribbon(1, 0.86, '#d6a86a');
-  const fill = 0.09 + 0.91 * opened;
+  function shore(color: string) {
+    const gradient = c.createLinearGradient(0, start.y, 0, mix(start.y, pile.y, 0.12));
+    gradient.addColorStop(0, color + '00');
+    gradient.addColorStop(1, color);
+    return gradient;
+  }
+  ribbon(1, 1.13, shore('#ffe4a8'));
+  ribbon(1, 1, shore('#ccab77'));
+  // Shallow pools on the other side of the sandbars join the tide one scoop at a time.
+  ribbon(1, 0.86, shore('#89c3b9'));
+  const fill = mix(0.8 / CAPACITY, 1, opened);
   const water = c.createLinearGradient(0, start.y, 0, pile.y);
-  water.addColorStop(0, '#4baaa7');
+  water.addColorStop(0, '#4baaa700');
+  water.addColorStop(0.09, '#4baaa7');
   water.addColorStop(0.55, '#67bcad');
   water.addColorStop(1, '#9ccab2');
   ribbon(fill, 0.87, water);
   c.lineCap = 'round';
-  for (let i = 0; i < 17; i++) {
-    const t = 0.02 + i / 18;
-    if (t >= fill) break;
-    const p = point(t, Math.sin(i * 5), 0.52);
+  for (let i = 0; i < 29; i++) {
+    const t = 0.02 + i / 30;
+    if (t >= fill && i % 2 === 0) continue;
+    const p = point(t, Math.sin(i * 5), 0.68);
     c.beginPath();
     c.moveTo(p.x - 0.006 * unit, p.y);
     c.quadraticCurveTo(p.x, p.y + unit * 0.002, p.x + (0.01 + (i % 3) * 0.002) * unit, p.y - unit * 0.002);
-    c.strokeStyle = i % 3 ? '#c8e3cc' : '#f6efdb';
+    c.strokeStyle = t >= fill ? '#d5e0c8' : i % 3 ? '#c8e3cc' : '#f6efdb';
     c.lineWidth = Math.max(1, unit * 0.003);
     c.stroke();
   }
@@ -65,8 +75,10 @@ function channel(c: Context, w: number, h: number, pile: Point, compact: boolean
     const t = (i + 0.8) / CAPACITY;
     const remaining = 1 - clamp(opened * CAPACITY - i, 0, 1);
     if (!remaining) continue;
-    const p = sample(t);
-    const rx = point(t, 1, 1).x - p.x,
+    const leftBank = point(t, -1, 1).x;
+    const rightBank = point(t, 1, 1).x;
+    const p = { x: (leftBank + rightBank) / 2, y: sample(t).y };
+    const rx = (rightBank - leftBank) / 2,
       ry = unit * (0.011 + 0.009 * t) * remaining;
     c.beginPath();
     c.moveTo(p.x - rx, p.y);
@@ -107,9 +119,9 @@ export function paintCove(
   const opened = released ? 1 : (yard.load + tip) / CAPACITY;
   channel(c, w, h, pile, compact, opened);
 
-  const width = Math.min(w * (compact ? 0.65 : 0.36), h * (compact ? 0.74 : 0.93)) * (1 - 0.23 * swim);
+  const width = Math.min(w * (compact ? 0.8 : 0.46), h * (compact ? 0.9 : 1.12)) * (1 - 0.2 * swim);
   const height = (width * motion.humpback.height) / motion.humpback.width;
-  const center = w * mix(compact ? 0.355 : 0.645, compact ? 0.59 : 0.755, swim);
+  const center = w * mix(compact ? 0.42 : 0.615, compact ? 0.62 : 0.74, swim);
   const bob = reduced
     ? 0
     : leaving
@@ -117,7 +129,7 @@ export function paintCove(
       : released
         ? Math.sin(time / 870) * height * 0.018
         : 0;
-  const baseline = h * mix(compact ? 0.595 : 0.615, compact ? 0.465 : 0.49, swim) + bob;
+  const baseline = h * mix(compact ? 0.665 : 0.695, compact ? 0.49 : 0.51, swim) + bob;
   const left = center - width / 2,
     top = baseline - height;
   const wave = responseAge < 2200 && responseCount % 2 === 0;

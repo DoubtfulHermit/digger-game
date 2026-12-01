@@ -50,7 +50,7 @@ export function layout(w: number, h: number, site?: SiteId) {
     bodyW = compact ? 205 : 245;
   const truckX = compact ? 211 : 647,
     truckW = compact ? 210 : 283;
-  const truckBase = site === 'cove' ? (compact ? -146 : -4) : compact ? -172 : -16;
+  const truckBase = site === 'cove' ? (compact ? -121 : 4) : compact ? -172 : -16;
   const pileX = compact ? 335 : 519,
     pileW = compact ? 149 : 199;
   return {
