@@ -8,6 +8,7 @@ import { clipFor, drawFrame, frameAt, paintEffect, sheets } from './animation';
 import paintSheet from './assets/digger-paints.webp';
 import effectSheet from './assets/action-effects.webp';
 import { paintCove } from './cove';
+import { layout, truckHeightRatio, type Layout } from './layout';
 import { paints, paintMud, type Dirt, type Paint, type Vehicle } from './garage';
 import {
   buriedSpot,
@@ -42,55 +43,7 @@ const ease = (n: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function layout(w: number, h: number, site?: SiteId) {
-  const compact = w / h < 1.23;
-  const width = compact ? 435 : 1000;
-  const scale = Math.min(w / width, h / (compact ? 430 : 391));
-  const bodyX = compact ? 10 : 110,
-    bodyW = compact ? 205 : 245;
-  const truckX = compact ? 211 : 647,
-    truckW = compact ? 210 : 283;
-  const truckBase = site === 'cove' ? (compact ? -121 : 4) : compact ? -172 : -16;
-  const pileX = compact ? 335 : 519,
-    pileW = compact ? 149 : 199;
-  return {
-    viewportWidth: w,
-    viewportHeight: h,
-    scale,
-    left: (w - width * scale) / 2,
-    base: h * (site === 'cove' ? 0.86 : compact ? 0.8 : 0.83),
-    width,
-    compact,
-    bodyX,
-    bodyW,
-    truckX,
-    truckW,
-    truckBase,
-    pileX,
-    pileW,
-    pivot: { x: bodyX + bodyW * 0.857, y: -bodyW * 0.4 },
-    boom: compact ? 149 : 208,
-    stick: compact ? 131 : 169,
-  };
-}
-export type Layout = ReturnType<typeof layout>;
 export type Aim = { spot: number | 'truck' };
-
-export function hitAt(scene: Layout, x: number, y: number): 'cab' | number | undefined {
-  const px = (x - scene.left) / scene.scale,
-    py = (y - scene.base) / scene.scale;
-  if (px > scene.bodyX - 10 && px < scene.bodyX + scene.bodyW * 0.77 && py > -scene.bodyW * 0.86 && py < 5)
-    return 'cab';
-  if (
-    px >= scene.pileX - scene.pileW * 0.68 &&
-    px <= scene.pileX + scene.pileW * 0.68 &&
-    py > -112 &&
-    py < 88
-  ) {
-    return clamp((px - scene.pileX) / scene.pileW + 0.5, 0, 1);
-  }
-  return undefined;
-}
 
 function ellipse(c: Ctx, x: number, y: number, rx: number, ry: number, color: string | CanvasGradient) {
   c.beginPath();
@@ -195,6 +148,19 @@ function flag(c: Ctx, x: number, y: number) {
   line(c, x, y + 1, x, y - 25, ink, 2);
   poly(c, [x + 1, y - 25, x + 23, y - 21, x + 1, y - 14], '#df5637');
 }
+function canyonPebbles(c: Ctx, l: Layout) {
+  c.save();
+  c.translate(l.viewportWidth * 0.735, l.viewportHeight * 0.953);
+  const scale = clamp(Math.min(l.viewportWidth / 720, l.viewportHeight / 460), 0.62, 1.65);
+  c.scale(scale, scale);
+  shadow(c, -1, 0, 17, 3.2);
+  poly(c, [-15, -1, -12, -8, -4, -12, 4, -11, 12, -5, 13, -1, 8, 1, -6, 2], '#996f55');
+  poly(c, [-14, -2, -11, -7, -4, -11, 3, -10, 4, -7, -4, -5], '#d3a384');
+  poly(c, [-4, -5, 4, -7, 11, -4, 12, -1, -2, 0], '#b98465');
+  ellipse(c, -20, 2, 4.4, 2.4, '#af8065');
+  ellipse(c, 17, 3, 2.5, 1.3, '#c39370');
+  c.restore();
+}
 function reward(c: Ctx, l: Layout, site: SiteId, deliveries: number, reveal: number) {
   if (!deliveries) return;
   const step = Math.min(3, deliveries);
@@ -271,7 +237,7 @@ function truck(
 ) {
   const x = l.truckX + travel,
     w = l.truckW,
-    h = w * 0.47,
+    h = w * truckHeightRatio,
     top = l.truckBase - h + bounce;
   shadow(c, x + w * 0.51, l.truckBase, w * 0.54, 6);
   for (let i = 0; i < load; i++) {
@@ -534,6 +500,7 @@ export function paintYard(
   whaleCalls = 0,
 ) {
   c.save();
+  if (site === 'canyon') canyonPebbles(c, l);
   const whale =
     site === 'cove'
       ? paintCove(

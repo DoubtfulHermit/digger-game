@@ -385,37 +385,37 @@ export function PlayYard() {
                 </div>
               </div>
             )}
+            {notice && (
+              <button
+                className="yard-notice"
+                onClick={activateNotice}
+                aria-label={notice.kind === 'animal' ? 'Look closer at ' + animals[notice.id].name : undefined}
+              >
+                {notice.kind === 'find' ? (
+                  <>
+                    <Sticker site={notice.site} index={notice.index} />
+                    <span>Found {finds[notice.site][notice.index].toLowerCase()}!</span>
+                  </>
+                ) : notice.kind === 'paint' ? (
+                  <>
+                    <Paintbrush style={{ color: notice.paint.shade }} />
+                    <span>Try {notice.paint.name.toLowerCase()}!</span>
+                  </>
+                ) : notice.kind === 'cove' ? (
+                  <>
+                    <Waves />
+                    <span>Visit Whale Cove!</span>
+                  </>
+                ) : (
+                  <>
+                    <PawPrint />
+                    <span>{animals[notice.id].name}</span>
+                  </>
+                )}
+                <ChevronRight size={16} />
+              </button>
+            )}
           </div>
-          {notice && (
-            <button
-              className="yard-notice"
-              onClick={activateNotice}
-              aria-label={notice.kind === 'animal' ? 'Look closer at ' + animals[notice.id].name : undefined}
-            >
-              {notice.kind === 'find' ? (
-                <>
-                  <Sticker site={notice.site} index={notice.index} />
-                  <span>Found {finds[notice.site][notice.index].toLowerCase()}!</span>
-                </>
-              ) : notice.kind === 'paint' ? (
-                <>
-                  <Paintbrush style={{ color: notice.paint.shade }} />
-                  <span>Try {notice.paint.name.toLowerCase()}!</span>
-                </>
-              ) : notice.kind === 'cove' ? (
-                <>
-                  <Waves />
-                  <span>Visit Whale Cove!</span>
-                </>
-              ) : (
-                <>
-                  <PawPrint />
-                  <span>{animals[notice.id].name}</span>
-                </>
-              )}
-              <ChevronRight size={16} />
-            </button>
-          )}
           <span className="visually-hidden" role="status">
             {hint}. {yard.load} of {CAPACITY} scoops in the truck.
           </span>

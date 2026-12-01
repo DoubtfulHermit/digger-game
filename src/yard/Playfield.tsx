@@ -1,6 +1,8 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
-import { hitAt, layout, paintYard, loadSprites, type Aim, type Layout } from './art';
+import { paintYard, loadSprites, type Aim } from './art';
+import { hitAt, layout, type Layout } from './layout';
 import { advance, type Phase, type SiteId, sites, type Yard } from './game';
+import { whaleTouchOutline } from './whaleTouch';
 
 import type { Dirt, Paint } from './garage';
 
@@ -37,6 +39,7 @@ export function Playfield({
   const whaleCalls = useRef(0);
   const whaleTarget = useRef<HTMLButtonElement>(null);
   const snailTarget = useRef<HTMLButtonElement>(null);
+  const waterline = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const aim = useRef<Aim | undefined>(undefined);
   const hit = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -87,19 +90,27 @@ export function Playfield({
         sceneTime.current - whaleAt.current,
         whaleCalls.current,
       );
-      if (whale && whaleTarget.current && snailTarget.current) {
+      if (whale && whaleTarget.current && snailTarget.current && waterline.current) {
         const { left, top, width, height, frame, snailX, snailY } = whale;
-        whaleTarget.current.dataset.frame = String(frame);
-        whaleTarget.current.dataset.clip = whale.clip;
-        const whaleRect = whaleTarget.current.style,
+        const target = whaleTarget.current;
+        const outline = whaleTouchOutline(art.humpback, frame);
+        target.hidden = snailTarget.current.hidden = !outline;
+        if (!outline) return;
+        if (target.dataset.frame !== String(frame)) {
+          target.dataset.frame = String(frame);
+          target.style.clipPath = outline;
+        }
+        target.dataset.clip = whale.clip;
+        const whaleRect = target.style,
           snailRect = snailTarget.current.style;
-        whaleRect.left = left + width * 0.18 + 'px';
-        whaleRect.top = top + height * 0.47 + 'px';
-        whaleRect.width = width * 0.78 + 'px';
-        whaleRect.height = Math.max(44, height * 0.34) + 'px';
-        const snailSize = Math.max(44, width * 0.16);
-        snailRect.left = left + width * snailX - snailSize / 2 + 'px';
-        snailRect.top = top + height * snailY - snailSize / 2 + 'px';
+        whaleRect.left = left + 'px';
+        whaleRect.top = top + 'px';
+        whaleRect.width = width + 'px';
+        whaleRect.height = height + 'px';
+        waterline.current.style.height = whale.waterLine + 3 + 'px';
+        const snailSize = Math.min(72, Math.max(48, width * 0.14));
+        snailRect.left = Math.max(0, Math.min(w - snailSize, left + width * snailX - snailSize / 2)) + 'px';
+        snailRect.top = Math.max(0, Math.min(h - snailSize, top + height * snailY - snailSize / 2)) + 'px';
         snailRect.width = snailRect.height = snailSize + 'px';
       }
     }
@@ -171,7 +182,18 @@ export function Playfield({
   }, [yard.phase, hornSequence]);
 
   return (
-    <div className="yard-scenery">
+    <div
+      className="yard-scenery"
+      onClickCapture={(e) => {
+        if (paused || yard.phase !== 'holding' || !e.detail || !geometry.current) return;
+        if (e.target !== whaleTarget.current && e.target !== snailTarget.current) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (hitAt(geometry.current, e.clientX - rect.left, e.clientY - rect.top) === 'truck') {
+          e.stopPropagation();
+          onDig();
+        }
+      }}
+    >
       <canvas
         ref={canvas}
         role="img"
@@ -225,23 +247,25 @@ export function Playfield({
       />
       {site === 'cove' && (
         <>
-          <button
-            ref={whaleTarget}
-            className="cove-animal-target"
-            aria-label="Humpback whale"
-            title="Humpback whale"
-            onClick={() => {
-              if (paused) return;
-              if (sceneTime.current - whaleAt.current < 380) return;
-              whaleAt.current = sceneTime.current;
-              whaleCalls.current++;
-              canvas.current?.dispatchEvent(new Event('yard-action'));
-              onWhale(
-                'humpback',
-                whaleCalls.current % 2 ? 'blow' : yard.rescue === 'free' ? 'splash' : undefined,
-              );
-            }}
-          />
+          <div className="whale-waterline" ref={waterline}>
+            <button
+              ref={whaleTarget}
+              className="cove-animal-target whale-target"
+              aria-label="Humpback whale"
+              title="Humpback whale"
+              onClick={() => {
+                if (paused) return;
+                if (sceneTime.current - whaleAt.current < 380) return;
+                whaleAt.current = sceneTime.current;
+                whaleCalls.current++;
+                canvas.current?.dispatchEvent(new Event('yard-action'));
+                onWhale(
+                  'humpback',
+                  whaleCalls.current % 2 ? 'blow' : yard.rescue === 'free' ? 'splash' : undefined,
+                );
+              }}
+            />
+          </div>
           <button
             ref={snailTarget}
             className="cove-animal-target"

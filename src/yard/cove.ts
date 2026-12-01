@@ -121,7 +121,7 @@ export function paintCove(
 
   const width = Math.min(w * (compact ? 0.8 : 0.46), h * (compact ? 0.9 : 1.12)) * (1 - 0.2 * swim);
   const height = (width * motion.humpback.height) / motion.humpback.width;
-  const center = w * mix(compact ? 0.42 : 0.615, compact ? 0.62 : 0.74, swim);
+  const center = w * mix(compact ? 0.46 : 0.73, compact ? 0.61 : 0.76, swim);
   const bob = reduced
     ? 0
     : leaving
@@ -129,7 +129,7 @@ export function paintCove(
       : released
         ? Math.sin(time / 870) * height * 0.018
         : 0;
-  const baseline = h * mix(compact ? 0.665 : 0.695, compact ? 0.49 : 0.51, swim) + bob;
+  const baseline = h * mix(compact ? 0.6 : 0.615, compact ? 0.47 : 0.49, swim) + bob;
   const left = center - width / 2,
     top = baseline - height;
   const wave = responseAge < 2200 && responseCount % 2 === 0;
@@ -210,5 +210,15 @@ export function paintCove(
     }
   }
   c.restore();
-  return { left, top, width, height, frame, snailX, snailY, clip };
+  return {
+    left,
+    top,
+    width,
+    height,
+    frame,
+    snailX,
+    snailY,
+    clip,
+    waterLine: swim > 0 ? waterLine : baseline,
+  };
 }
