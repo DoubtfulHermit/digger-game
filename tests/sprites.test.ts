@@ -13,7 +13,7 @@ test('every idle and interaction uses distinct frames within its shipped WebP sh
       rows: number;
       width: number;
       height: number;
-      clips: Record<string, { ms: number; frames: number[] }>;
+      clips: Record<string, { ms: number; frames: number[]; still: number; travel?: number[]; lift?: number[] }>;
     },
   ][]) {
     const file = readFileSync(resolve(folder, id + '-motion.webp'));
@@ -23,6 +23,18 @@ test('every idle and interaction uses distinct frames within its shipped WebP sh
     assert.ok(sheet.clips.idle && sheet.clips.greet);
     for (const clip of Object.values(sheet.clips)) {
       assert.ok(clip.ms > 0 && new Set(clip.frames).size >= 6, id);
+      assert.ok(Number.isInteger(clip.still) && clip.still >= 0 && clip.still < sheet.columns * sheet.rows, id);
+      if (clip.travel) {
+        assert.equal(clip.travel.length, clip.frames.length, id);
+        assert.equal(clip.travel[0], 0, id);
+        assert.ok(clip.travel.every((x, i, path) => Number.isFinite(x) && x >= (path[i - 1] ?? 0)), id);
+      }
+      if (clip.lift) {
+        assert.equal(clip.lift.length, clip.frames.length, id);
+        assert.equal(clip.lift[0], 0, id);
+        assert.equal(clip.lift[clip.lift.length - 1], 0, id);
+        assert.ok(clip.lift.some((h) => h > 0) && clip.lift.every((h) => Number.isFinite(h) && h >= 0), id);
+      }
       assert.ok(
         clip.frames.every((i) => Number.isInteger(i) && i >= 0 && i < sheet.columns * sheet.rows),
         id,
@@ -35,7 +47,7 @@ test('every idle and interaction uses distinct frames within its shipped WebP sh
   );
   assert.ok(
     sheets.humpback.anchors.every((point: number[]) =>
-      point.every((v) => Number.isFinite(v) && v >= 0 && v <= 1),
+      point.length === 4 && point.every((v) => Number.isFinite(v) && v >= 0 && v <= 1),
     ),
   );
 });

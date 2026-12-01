@@ -2,14 +2,19 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { paintYard, loadSprites, type Aim } from './art';
 import { hitAt, layout, type Layout } from './layout';
 import { advance, type Phase, type SiteId, sites, type Yard } from './game';
+import { clipFor } from './animation';
 import { whaleTouchOutline } from './whaleTouch';
 
-import type { Dirt, Paint } from './garage';
+import type { Paint } from './garage';
+import type { Dirt, WashSurfaces } from './mud';
+import { WashLayer } from './WashLayer';
 
 interface Props {
   site: SiteId;
   paint: Paint;
   dirt: Dirt;
+  washing: boolean;
+  onWash: (next: Dirt) => void;
   yard: Yard;
   paused: boolean;
   onStep: (previous: Phase) => void;
@@ -23,6 +28,8 @@ export function Playfield({
   site,
   paint,
   dirt,
+  washing,
+  onWash,
   yard,
   paused,
   onStep,
@@ -33,6 +40,8 @@ export function Playfield({
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null),
     geometry = useRef<Layout | undefined>(undefined);
+  const currentDirt = useRef(dirt);
+  const washSurfaces = useRef<WashSurfaces>({});
   const horn = useRef({ sequence: 0, at: -10000 });
   const sceneTime = useRef(0);
   const whaleAt = useRef(-10000);
@@ -53,9 +62,19 @@ export function Playfield({
   };
 
   useEffect(() => {
+    currentDirt.current = dirt;
+    canvas.current?.dispatchEvent(new Event('yard-action'));
+  }, [dirt]);
+
+  useEffect(() => {
     if (hornSequence !== horn.current.sequence)
       horn.current = { sequence: hornSequence, at: sceneTime.current };
   }, [hornSequence]);
+
+  useEffect(() => {
+    whaleCalls.current = 0;
+    whaleAt.current = -Infinity;
+  }, [site, yard.rescue]);
 
   useEffect(() => {
     const el = canvas.current,
@@ -63,6 +82,8 @@ export function Playfield({
     if (!el || !c) return;
     const art = loadSprites(site);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const whaleReactionMs =
+      site === 'cove' ? Math.max(clipFor('humpback', 'greet').ms, clipFor('humpback', 'swim').ms) : 0;
     let frame = 0,
       timer = 0,
       last = 0,
@@ -85,10 +106,11 @@ export function Playfield({
         sceneTime.current - horn.current.at,
         motion.matches,
         paint,
-        dirt,
-        aim.current,
+        currentDirt.current,
+        washing ? undefined : aim.current,
         sceneTime.current - whaleAt.current,
         whaleCalls.current,
+        washing ? { surfaces: washSurfaces.current, pixelRatio: dpr } : undefined,
       );
       if (whale && whaleTarget.current && snailTarget.current && waterline.current) {
         const { left, top, width, height, frame, snailX, snailY } = whale;
@@ -131,17 +153,17 @@ export function Playfield({
       last = now;
       sceneTime.current += delta;
       const previous = yard.phase;
-      const changed = advance(yard, delta);
+      const changed = !washing && advance(yard, delta);
       if (changed) onStep(previous);
-      const resting = yard.phase === 'ready' || yard.phase === 'holding';
-      if (now - drawn >= (resting ? 40 : 22) || changed) {
+      const resting = washing || yard.phase === 'ready' || yard.phase === 'holding';
+      const hornMs = Math.max(motion.matches ? 700 : 2150, whaleReactionMs);
+      const responding =
+        sceneTime.current - horn.current.at < hornMs || sceneTime.current - whaleAt.current < whaleReactionMs;
+      if (now - drawn >= (resting ? 40 : 22) || changed || (motion.matches && resting && !responding)) {
         draw();
         drawn = now;
       }
       idleTime = resting ? idleTime + delta : 0;
-      const responding =
-        sceneTime.current - horn.current.at < (motion.matches ? 700 : 2150) ||
-        (!motion.matches && sceneTime.current - whaleAt.current < 2200);
       if (!resting || responding || idleTime < (motion.matches ? 0 : 1500))
         frame = requestAnimationFrame(animate);
       else if (!motion.matches)
@@ -174,7 +196,7 @@ export function Playfield({
       motion.removeEventListener('change', wake);
       el.removeEventListener('yard-action', wake);
     };
-  }, [yard, site, paint, dirt, paused, onStep]);
+  }, [yard, site, paint, washing, paused, onStep]);
 
   // A button or keyboard action also wakes a resting reduced-motion canvas.
   useEffect(() => {
@@ -245,7 +267,7 @@ export function Playfield({
           if (drag.current?.id === e.pointerId) cancelDrag();
         }}
       />
-      {site === 'cove' && (
+      {site === 'cove' && !washing && (
         <>
           <div className="whale-waterline" ref={waterline}>
             <button
@@ -261,7 +283,7 @@ export function Playfield({
                 canvas.current?.dispatchEvent(new Event('yard-action'));
                 onWhale(
                   'humpback',
-                  whaleCalls.current % 2 ? 'blow' : yard.rescue === 'free' ? 'splash' : undefined,
+                  yard.rescue === 'free' && whaleCalls.current % 2 === 0 ? 'splash' : 'blow',
                 );
               }}
             />
@@ -277,6 +299,7 @@ export function Playfield({
           />
         </>
       )}
+      {washing && !paused && <WashLayer dirt={dirt} surfaces={washSurfaces} onWash={onWash} />}
     </div>
   );
 }

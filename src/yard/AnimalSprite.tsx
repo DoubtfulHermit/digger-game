@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { clipFor, frameAt, framePosition, poster, type ClipName, type Species } from './animation';
+import { clipFor, framePosition, frameSlot, poster, type ClipName, type Species } from './animation';
 
 export function AnimalSprite({
   id,
@@ -16,39 +16,22 @@ export function AnimalSprite({
   const clock = useRef({
     time: 0,
     reaction: Infinity,
-    signal,
     clip: 'greet' as ClipName,
+    signal,
+    pending: false,
     from: 0,
-    to: 0,
     offset: 0,
     direction: 1,
-    reacted: 0,
+    greetings: 0,
   });
 
   useEffect(() => {
     const s = clock.current;
-    if (s.signal === signal) return;
-    s.signal = signal;
-    if (s.reaction < 380) return;
-    s.reaction = 0;
-    s.reacted++;
-    s.clip = id === 'bear' && s.reacted % 2 ? 'walk' : 'greet';
-    s.from = s.offset;
-    const stride =
-      id === 'bear' && s.clip === 'walk'
-        ? 43
-        : id === 'hare'
-          ? 28
-          : id === 'fox'
-            ? 17
-            : id === 'tortoise'
-              ? 13
-              : 0;
-    if (stride) {
-      s.to = s.from > stride / 2 ? 0 : stride;
-      s.direction = s.to > s.from ? 1 : -1;
-    } else s.to = s.from;
-  }, [signal, id]);
+    if (s.signal !== signal) {
+      s.pending = true;
+      s.signal = signal;
+    }
+  }, [signal]);
 
   useEffect(() => {
     const el = ref.current;
@@ -59,37 +42,51 @@ export function AnimalSprite({
       oldFrame = -1;
     function draw() {
       if (!el || document.hidden) return;
-      const now = performance.now(),
-        dt = Math.min(now - last, 140),
-        s = clock.current;
+      const now = performance.now();
+      const dt = Math.min(now - last, 140);
       last = now;
+      const s = clock.current;
       s.time += dt;
       s.reaction += dt;
-      const clip = clipFor(id, s.clip);
+      let clip = clipFor(id, s.clip);
+      if (s.reaction >= clip.ms) {
+        if (s.greetings && clip.travel) s.offset = s.from + s.direction * clip.travel[clip.travel.length - 1];
+        if (s.pending) {
+          s.pending = false;
+          s.greetings++;
+          s.clip = id === 'bear' && s.greetings % 2 ? 'walk' : 'greet';
+          clip = clipFor(id, s.clip);
+          s.from = s.offset;
+          if (clip.travel) s.direction = s.from > 0.01 ? -1 : 1;
+          s.reaction = 0;
+        }
+      }
       const active = s.reaction < clip.ms;
-      const progress = Math.min(1, s.reaction / clip.ms);
-      const index = reduced.matches
-        ? active
-          ? clip.frames[Math.floor(clip.frames.length * 0.48)]
-          : 0
-        : active
-          ? frameAt(clip, s.reaction)
-          : frameAt(clipFor(id, 'idle'), s.time);
-      if (oldFrame !== index) {
-        el.style.backgroundPosition = framePosition(id, index);
-        el.dataset.frame = String(index);
-        oldFrame = index;
+      const playback = active ? clip : clipFor(id, 'idle');
+      const slot = frameSlot(playback, active ? s.reaction : s.time);
+      const frame = reduced.matches ? playback.still : playback.frames[slot];
+      if (oldFrame !== frame) {
+        el.style.backgroundPosition = framePosition(id, frame);
+        el.dataset.frame = String(frame);
+        oldFrame = frame;
       }
       el.dataset.clip = active ? s.clip : 'idle';
+      if (active && clip.travel) s.offset = s.from + s.direction * clip.travel[slot];
+      const lift = reduced.matches ? 0 : (playback.lift?.[slot] ?? 0);
+      // The hit target can be wider than the art on a phone. Match translation to
+      // the actual painted foot displacement and sample it on the same exposure.
+      const offset = reduced.matches ? 0 : s.offset;
+      const facing = s.direction < 0 && !reduced.matches ? -1 : 1;
       if (moves && el.parentElement) {
-        const stride = id === 'hare' ? Math.min(1, Math.max(0, (progress - 0.22) / 0.57)) : progress;
-        s.offset = s.from + (s.to - s.from) * stride;
-        const lift = id === 'hare' && active ? 4 * stride * (1 - stride) * 30 : 0;
-        el.parentElement.style.setProperty('--travel', reduced.matches ? '0%' : s.offset + '%');
-        el.parentElement.style.setProperty('--lift', reduced.matches ? '0%' : -lift + '%');
-        el.style.transform = s.direction < 0 && !reduced.matches ? 'scaleX(-1)' : '';
+        el.parentElement.style.setProperty('--travel', (offset * el.offsetWidth) / 100 + 'px');
+        el.parentElement.style.setProperty('--lift', (-lift * el.offsetHeight) / 100 + 'px');
+        el.style.transform = 'scaleX(' + facing + ')';
+      } else {
+        const margin = id === 'hare' ? 17 : id === 'bear' ? 6 : 0;
+        el.style.transform = 'translate(' + (offset - margin) + '%, ' + -lift + '%) scaleX(' + facing + ')';
       }
-      timer = window.setTimeout(draw, active && !reduced.matches ? 45 : reduced.matches ? 180 : 90);
+      const msPerFrame = playback.ms / playback.frames.length;
+      timer = window.setTimeout(draw, reduced.matches ? 120 : Math.min(active ? 32 : 85, msPerFrame));
     }
     function wake() {
       window.clearTimeout(timer);

@@ -9,7 +9,12 @@ import paintSheet from './assets/digger-paints.webp';
 import effectSheet from './assets/action-effects.webp';
 import { paintCove } from './cove';
 import { layout, truckHeightRatio, type Layout } from './layout';
-import { paints, paintMud, type Dirt, type Paint, type Vehicle } from './garage';
+import { paints, type Paint } from './garage';
+import { type Dirt, type MudMask } from './mud';
+import { coating, paintMud, recordWashSurface, type WashDrawing } from './mudPaint';
+import diggerMud from './assets/digger-mud.webp';
+import truckMud from './assets/truck-mud.webp';
+import bucketMud from './assets/bucket-mud.webp';
 import {
   buriedSpot,
   clamp,
@@ -23,6 +28,9 @@ import {
 
 export const landscapes = { pinewood, canyon, snow, cove };
 export const vehicleUrls = {
+  diggerMud,
+  truckMud,
+  bucketMud,
   excavator: excavatorUrl,
   truck: truckUrl,
   robin: sheets.robin,
@@ -228,13 +236,15 @@ function reward(c: Ctx, l: Layout, site: SiteId, deliveries: number, reveal: num
 function truck(
   c: Ctx,
   l: Layout,
-  body: HTMLImageElement,
+  images: Vehicles,
   load: number,
   travel: number,
   bounce: number,
   colors: Colors,
-  mud: number,
+  mud: MudMask,
+  wash?: WashDrawing,
 ) {
+  const body = images.truck;
   const x = l.truckX + travel,
     w = l.truckW,
     h = w * truckHeightRatio,
@@ -267,12 +277,19 @@ function truck(
     }
   }
   if (body.naturalWidth) {
+    const clay = coating(images.truckMud, 'truck', mud);
+    recordWashSurface(c, 'truck', x, top, w, h, wash);
+    type Rect = [x: number, y: number, width: number, height: number];
+    function panel(source: Rect, destination: Rect) {
+      c.drawImage(body, ...source, ...destination);
+      if (clay) c.drawImage(clay, ...source, ...destination);
+    }
     // The suspension compresses above the axles when a bucketful hits the bed.
     const seam = 0.6,
       sw = body.naturalWidth,
       sh = body.naturalHeight;
-    c.drawImage(body, 0, 0, sw, sh * seam, x, top, w, h * seam - bounce);
-    c.drawImage(body, 0, sh * seam, sw, sh * (1 - seam), x, l.truckBase - h * (1 - seam), w, h * (1 - seam));
+    panel([0, 0, sw, sh * seam], [x, top, w, h * seam - bounce]);
+    panel([0, sh * seam, sw, sh * (1 - seam)], [x, l.truckBase - h * (1 - seam), w, h * (1 - seam)]);
     if (travel > 0.1) {
       for (const [u, v] of [
         [0.165, 0.782],
@@ -287,21 +304,13 @@ function truck(
         c.arc(0, 0, radius, 0, Math.PI * 2);
         c.clip();
         c.rotate(travel / (w * 0.09));
-        c.drawImage(
-          body,
-          sw * u - diameter / 2,
-          sh * v - diameter / 2,
-          diameter,
-          diameter,
-          -radius,
-          -radius,
-          2 * radius,
-          2 * radius,
+        panel(
+          [sw * u - diameter / 2, sh * v - diameter / 2, diameter, diameter],
+          [-radius, -radius, 2 * radius, 2 * radius],
         );
         c.restore();
       }
     }
-    paintMud(c, 'truck', mud, x, top, w, h);
   }
 }
 
@@ -414,7 +423,15 @@ function armLink(c: Ctx, a: Point, b: Point, width: number, boom: boolean, paint
   c.restore();
 }
 
-function excavatorArm(c: Ctx, l: Layout, pose: Pose, filled: boolean, colors: Colors, paint: Paint) {
+function excavatorArm(
+  c: Ctx,
+  l: Layout,
+  pose: Pose,
+  filled: boolean,
+  colors: Colors,
+  paint: Paint,
+  bucket?: { image: HTMLImageElement; mud: MudMask; wash?: WashDrawing },
+) {
   const a = l.pivot,
     dx = pose.x - a.x,
     dy = pose.y - a.y;
@@ -467,6 +484,7 @@ function excavatorArm(c: Ctx, l: Layout, pose: Pose, filled: boolean, colors: Co
   c.stroke();
   poly(c, [-42, 25, -49, 19, -46, 29, -36, 35], '#515958');
   line(c, 9, 13, 6, 30, '#667470', 2.5);
+  if (bucket) paintMud(c, bucket.image, 'bucket', bucket.mud, -50, -9, 70, 58, bucket.wash);
   bolt(c, 0, 0, 5.9);
   c.restore();
   return wrist;
@@ -498,6 +516,7 @@ export function paintYard(
   aim?: Aim,
   whaleAge = Infinity,
   whaleCalls = 0,
+  wash?: WashDrawing,
 ) {
   c.save();
   if (site === 'canyon') canyonPebbles(c, l);
@@ -518,6 +537,8 @@ export function paintYard(
           reduced,
         )
       : undefined;
+  const parkedWithLoad = wash && yard.phase === 'holding';
+  if (wash) yard = { ...yard, phase: 'ready', elapsed: 0 };
   c.translate(l.left, l.base);
   c.scale(l.scale, l.scale);
   c.lineCap = 'round';
@@ -562,7 +583,7 @@ export function paintYard(
   truck(
     c,
     l,
-    images.truck,
+    images,
     load,
     travel,
     reduced
@@ -571,6 +592,7 @@ export function paintYard(
           Math.sin(impact * Math.PI * 3) * Math.exp(-impact * 3) * 8,
     colors,
     dirt.truck,
+    wash,
   );
   const cutting = yard.phase === 'scooping' ? ease((p - 0.4) / 0.24) : 0;
   const piling = yard.phase === 'piling' ? ease((p - 0.53) / 0.23) : 0;
@@ -614,12 +636,27 @@ export function paintYard(
   const jiggle =
     rock + (hornAge < 420 && !reduced ? Math.sin(hornAge * 0.04) * (1 - hornAge / 420) * 1.8 : 0);
   drawBody(c, images, paint, l.bodyX, -l.bodyW * 0.835 + jiggle, l.bodyW, l.bodyW * 0.835);
-  paintMud(c, 'digger', dirt.digger, l.bodyX, -l.bodyW * 0.835 + jiggle, l.bodyW, l.bodyW * 0.835);
+  paintMud(
+    c,
+    images.diggerMud,
+    'digger',
+    dirt.digger,
+    l.bodyX,
+    -l.bodyW * 0.835 + jiggle,
+    l.bodyW,
+    l.bodyW * 0.835,
+    wash,
+  );
   const filled =
+    parkedWithLoad ||
     yard.phase === 'holding' ||
     (yard.phase === 'scooping' && p > 0.53) ||
     ((yard.phase === 'tipping' || yard.phase === 'piling') && p < 0.58);
-  const wrist = excavatorArm(c, l, pose, filled, colors, paint);
+  const wrist = excavatorArm(c, l, pose, filled, colors, paint, {
+    image: images.bucketMud,
+    mud: dirt.bucket,
+    wash,
+  });
   if ((yard.phase === 'tipping' || yard.phase === 'piling') && p > 0.5 && p < 0.75) {
     const land =
       yard.phase === 'piling'
@@ -636,7 +673,9 @@ export function paintYard(
   const arc = Math.sin(flight * Math.PI);
   const birdSize = 34 + arc * 16;
   const birdClip = flight > 0.018 && flight < 0.97 ? 'greet' : 'idle';
-  const birdFrame = reduced ? 0 : frameAt(clipFor('robin', birdClip), birdClip === 'greet' ? hornAge : time);
+  const birdFrame = reduced
+    ? clipFor('robin', hornAge < 700 ? 'greet' : 'idle').still
+    : frameAt(clipFor('robin', birdClip), birdClip === 'greet' ? hornAge : time);
   const birdX = l.bodyX + l.bodyW * 0.35 + arc * 76;
   c.save();
   c.translate(birdX, -l.bodyW * 0.75 + jiggle - arc * 66 + Math.sin(flight * 8 * Math.PI) * arc * 3);
@@ -663,7 +702,7 @@ export function paintYard(
     c.stroke();
     c.setLineDash([]);
     arrow(c, x, y - 12, 0);
-  } else if (yard.phase === 'ready' || yard.phase === 'holding') {
+  } else if (!wash && (yard.phase === 'ready' || yard.phase === 'holding')) {
     const isFull = yard.phase === 'holding';
     const hidden = buriedSpot(yard),
       spotX = l.pileX + ((hidden ?? 0.5) - 0.5) * l.pileW;
@@ -722,6 +761,9 @@ export function loadSprites(site?: SiteId): Vehicles {
       return image;
     };
     sprites = {
+      diggerMud: load(diggerMud),
+      truckMud: load(truckMud),
+      bucketMud: load(bucketMud),
       excavator: load(vehicleUrls.excavator),
       truck: load(vehicleUrls.truck),
       robin: load(vehicleUrls.robin),
@@ -733,25 +775,23 @@ export function loadSprites(site?: SiteId): Vehicles {
   if (site === 'cove' && !sprites.humpback.src) sprites.humpback.src = vehicleUrls.humpback;
   return sprites;
 }
-export const bayBoxes = { digger: { x: 25, y: 82, w: 184, h: 154 }, truck: { x: 14, y: 55, w: 372, h: 175 } };
-export function garageVehicle(c: Ctx, id: Vehicle, paint: Paint, mud: number) {
-  const img = loadSprites(),
-    { x, y, w, h } = bayBoxes[id];
+export function paintGarageDigger(c: Ctx, paint: Paint) {
+  const img = loadSprites();
+  const x = 25,
+    y = 82,
+    w = 184,
+    h = 154;
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  shadow(c, id === 'truck' ? 200 : 120, 235, id === 'truck' ? 183 : 100, 8);
-  if (id === 'truck') {
-    if (img.truck.naturalWidth) c.drawImage(img.truck, x, y, w, h);
-  } else if (img.excavator.naturalWidth) {
-    drawBody(c, img, paint, x, y, w, h);
-    const l = {
-      ...layout(1000, 510),
-      compact: true,
-      pivot: { x: x + w * 0.857, y: y + h * 0.52 },
-      boom: 132,
-      stick: 113,
-    };
-    excavatorArm(c, l, { x: 333, y: 133, angle: -0.05 }, false, sites.pinewood.colors, paint);
-  }
-  paintMud(c, id, mud, x, y, w, h);
+  shadow(c, 120, 235, 100, 8);
+  if (!img.excavator.naturalWidth) return;
+  drawBody(c, img, paint, x, y, w, h);
+  const l = {
+    ...layout(1000, 510),
+    compact: true,
+    pivot: { x: x + w * 0.857, y: y + h * 0.52 },
+    boom: 132,
+    stick: 113,
+  };
+  excavatorArm(c, l, { x: 333, y: 133, angle: -0.05 }, false, sites.pinewood.colors, paint);
 }

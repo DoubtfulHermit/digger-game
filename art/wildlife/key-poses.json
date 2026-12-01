@@ -1,0 +1,417 @@
+{
+  "bear": {
+    "gameSize": [
+      210,
+      145
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "idle",
+        "file": "registered/bear/idle.png",
+        "bounds": [
+          16.0,
+          18.5,
+          196.0,
+          140.5
+        ]
+      },
+      {
+        "name": "walk-lift",
+        "file": "registered/bear/walk-lift.png",
+        "bounds": [
+          4.5,
+          18.5,
+          191.5,
+          140.5
+        ]
+      },
+      {
+        "name": "walk-reach",
+        "file": "registered/bear/walk-reach.png",
+        "bounds": [
+          8.5,
+          19.5,
+          196.0,
+          140.5
+        ]
+      },
+      {
+        "name": "sniff",
+        "file": "registered/bear/sniff.png",
+        "bounds": [
+          13.0,
+          12.5,
+          195.0,
+          140.5
+        ]
+      }
+    ]
+  },
+  "fox": {
+    "gameSize": [
+      170,
+      135
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "idle",
+        "file": "registered/fox/idle.png",
+        "bounds": [
+          17.5,
+          46.5,
+          151.0,
+          131.0
+        ]
+      },
+      {
+        "name": "listen",
+        "file": "registered/fox/listen.png",
+        "bounds": [
+          8.5,
+          43.5,
+          158.5,
+          130.5
+        ]
+      },
+      {
+        "name": "tail-up",
+        "file": "registered/fox/tail-up.png",
+        "bounds": [
+          12.5,
+          37.0,
+          161.5,
+          130.0
+        ]
+      },
+      {
+        "name": "settle-step",
+        "file": "registered/fox/settle-step.png",
+        "bounds": [
+          14.5,
+          55.0,
+          165.5,
+          130.5
+        ]
+      }
+    ]
+  },
+  "hare": {
+    "gameSize": [
+      170,
+      134
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "idle",
+        "file": "registered/hare/idle.png",
+        "bounds": [
+          34.0,
+          19.0,
+          121.5,
+          129.5
+        ]
+      },
+      {
+        "name": "coil",
+        "file": "registered/hare/coil.png",
+        "bounds": [
+          30.0,
+          43.5,
+          146.0,
+          129.0
+        ]
+      },
+      {
+        "name": "flight",
+        "file": "registered/hare/flight.png",
+        "bounds": [
+          20.5,
+          34.0,
+          164.0,
+          129.0
+        ]
+      },
+      {
+        "name": "land",
+        "file": "registered/hare/land.png",
+        "bounds": [
+          30.5,
+          54.0,
+          149.5,
+          129.0
+        ]
+      }
+    ]
+  },
+  "tortoise": {
+    "gameSize": [
+      160,
+      101
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "idle",
+        "file": "registered/tortoise/idle.png",
+        "bounds": [
+          10.0,
+          15.5,
+          139.0,
+          96.0
+        ]
+      },
+      {
+        "name": "stretch",
+        "file": "registered/tortoise/stretch.png",
+        "bounds": [
+          10.0,
+          16.0,
+          150.5,
+          96.0
+        ]
+      },
+      {
+        "name": "lift-step",
+        "file": "registered/tortoise/lift-step.png",
+        "bounds": [
+          10.0,
+          15.5,
+          141.5,
+          96.0
+        ]
+      },
+      {
+        "name": "plant-step",
+        "file": "registered/tortoise/plant-step.png",
+        "bounds": [
+          10.0,
+          15.5,
+          151.0,
+          96.0
+        ]
+      }
+    ]
+  },
+  "robin": {
+    "gameSize": [
+      96,
+      94
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "perched",
+        "file": "registered/robin/perched.png",
+        "bounds": [
+          20.0,
+          35.0,
+          85.0,
+          92.0
+        ]
+      },
+      {
+        "name": "chirp",
+        "file": "registered/robin/chirp.png",
+        "bounds": [
+          10.0,
+          32.5,
+          86.0,
+          89.5
+        ]
+      },
+      {
+        "name": "upstroke",
+        "file": "registered/robin/upstroke.png",
+        "bounds": [
+          9.5,
+          14.0,
+          84.0,
+          80.5
+        ]
+      },
+      {
+        "name": "downstroke",
+        "file": "registered/robin/downstroke.png",
+        "bounds": [
+          3.5,
+          31.5,
+          84.0,
+          87.5
+        ]
+      }
+    ]
+  },
+  "snail": {
+    "gameSize": [
+      240,
+      143
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "idle",
+        "file": "registered/snail/idle.png",
+        "bounds": [
+          9.5,
+          7.0,
+          200.5,
+          138.0
+        ]
+      },
+      {
+        "name": "tuck",
+        "file": "registered/snail/tuck.png",
+        "bounds": [
+          10.0,
+          6.5,
+          163.0,
+          138.0
+        ]
+      },
+      {
+        "name": "peek",
+        "file": "registered/snail/peek.png",
+        "bounds": [
+          10.0,
+          8.5,
+          189.5,
+          138.5
+        ]
+      },
+      {
+        "name": "reach",
+        "file": "registered/snail/reach.png",
+        "bounds": [
+          9.5,
+          8.0,
+          220.5,
+          138.5
+        ]
+      }
+    ]
+  },
+  "humpback": {
+    "gameSize": [
+      370,
+      208
+    ],
+    "sourceDensity": 2,
+    "keys": [
+      {
+        "name": "beached",
+        "file": "registered/humpback/beached.png",
+        "base": "registered/humpback/beached-riderless.png",
+        "saddle": [
+          29.93,
+          90.29
+        ],
+        "rider_center": [
+          29.85,
+          85.28
+        ],
+        "spout": [
+          269.63,
+          82.13
+        ],
+        "whaleAnchors": [
+          0.0807,
+          0.41,
+          0.3949
+        ],
+        "bounds": [
+          8.0,
+          78.0,
+          356.5,
+          203.0
+        ]
+      },
+      {
+        "name": "breath-wave",
+        "file": "registered/humpback/breath-wave.png",
+        "base": "registered/humpback/breath-wave-riderless.png",
+        "saddle": [
+          35.27,
+          65.175
+        ],
+        "rider_center": [
+          34.85,
+          59.78
+        ],
+        "spout": [
+          275.65,
+          44.975
+        ],
+        "whaleAnchors": [
+          0.0942,
+          0.2874,
+          0.2162
+        ],
+        "bounds": [
+          8.5,
+          28.0,
+          360.5,
+          199.5
+        ]
+      },
+      {
+        "name": "swim-upstroke",
+        "file": "registered/humpback/swim-upstroke.png",
+        "base": "registered/humpback/swim-upstroke-riderless.png",
+        "saddle": [
+          31.44,
+          28.17
+        ],
+        "rider_center": [
+          31.35,
+          22.78
+        ],
+        "spout": [
+          267.57,
+          66.42
+        ],
+        "whaleAnchors": [
+          0.0847,
+          0.1095,
+          0.3193
+        ],
+        "bounds": [
+          9.0,
+          17.5,
+          352.0,
+          198.0
+        ]
+      },
+      {
+        "name": "swim-downstroke",
+        "file": "registered/humpback/swim-downstroke.png",
+        "base": "registered/humpback/swim-downstroke-riderless.png",
+        "saddle": [
+          38.07,
+          130.03
+        ],
+        "rider_center": [
+          37.85,
+          124.78
+        ],
+        "spout": [
+          276.592,
+          42.078
+        ],
+        "whaleAnchors": [
+          0.1023,
+          0.5999,
+          0.2023
+        ],
+        "bounds": [
+          6.5,
+          29.0,
+          359.5,
+          185.5
+        ]
+      }
+    ]
+  }
+}

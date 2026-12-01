@@ -13,6 +13,9 @@ export type ClipName = 'idle' | 'greet' | 'walk' | 'swim';
 interface Clip {
   ms: number;
   frames: number[];
+  still: number;
+  travel?: number[];
+  lift?: number[];
 }
 interface Sheet {
   width: number;
@@ -27,8 +30,12 @@ export const motion: Record<Species, Sheet> = frames;
 export function clipFor(id: Species, name: ClipName) {
   return motion[id].clips[name] ?? motion[id].clips.idle;
 }
+export function frameSlot(clip: Clip, time: number) {
+  return Math.floor(((Math.max(0, time) % clip.ms) / clip.ms) * clip.frames.length);
+}
+
 export function frameAt(clip: Clip, time: number) {
-  return clip.frames[Math.floor(((time % clip.ms) / clip.ms) * clip.frames.length)];
+  return clip.frames[frameSlot(clip, time)];
 }
 export function framePosition(id: Species, index: number) {
   const { columns, rows } = motion[id];

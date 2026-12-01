@@ -132,14 +132,15 @@ export function paintCove(
   const baseline = h * mix(compact ? 0.6 : 0.615, compact ? 0.47 : 0.49, swim) + bob;
   const left = center - width / 2,
     top = baseline - height;
-  const wave = responseAge < 2200 && responseCount % 2 === 0;
-  const response = released && wave ? 'swim' : 'greet';
+  const wave = released && responseCount > 0 && responseCount % 2 === 0;
+  const response = wave ? 'swim' : 'greet';
   const reaction = responseAge < clipFor('humpback', response).ms;
   const dive = leaving && story > 0.1 && story < 0.84;
   const clip = dive ? 'swim' : reaction ? response : 'idle';
   const elapsed = dive ? (story - 0.1) * RESCUE_SWIM_MS : reaction ? responseAge : time;
-  const frame = reduced ? (reaction ? 4 : 0) : frameAt(clipFor('humpback', clip), elapsed);
-  const [snailX, snailY, blowY] = whaleAnchors[frame];
+  const playback = clipFor('humpback', clip);
+  const frame = reduced ? playback.still : frameAt(playback, elapsed);
+  const [snailX, snailY, blowX, blowY] = whaleAnchors[frame];
   const waterLine = baseline - height * (0.011 + 0.32 * swim);
   c.save();
   if (swim > 0) {
@@ -166,7 +167,11 @@ export function paintCove(
   }
   if (!reduced) {
     const blow = leaving ? (story - 0.76) / 0.23 : !wave ? (responseAge - 490) / 980 : -1;
-    paintEffect(c, effects, 'spout', blow, left + width * 0.745, top + height * blowY + 3, width * 0.34);
+    const blowhole = top + height * blowY + 3;
+    const sprayAspect = effects.naturalHeight ? (effects.naturalWidth * 3) / (effects.naturalHeight * 4) : 1;
+    // Keep the entire spray above the blowhole and inside a short landscape viewport.
+    const sprayWidth = Math.min(width * 0.34, Math.max(0, blowhole - 4) * sprayAspect);
+    paintEffect(c, effects, 'spout', blow, left + width * blowX, blowhole, sprayWidth);
     const splash = leaving
       ? Math.max(story < 0.52 ? (story - 0.18) / 0.32 : (story - 0.54) / 0.34, 0)
       : released && wave

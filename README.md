@@ -6,7 +6,8 @@ A touch-first excavator game for preschoolers. Tap or drag across a pile to choo
 
 - Build a sandcastle in Pinewood Pit, a stone tower in Pebble Canyon or a snowman in Snowy Pass. Each project grows over three truck trips.
 - After two deliveries, visit Whale Cove. A blue humpback and a tiny sea snail are stranded on wet sand. Each bucket tipped into the truck opens part of a channel. On the third tip, the whale swims back to sea. Tap the snail on his tail to see her up close. **Rescue again** starts a fresh rescue and keeps earned finds and colors.
-- In the garage, pick new digger paint as it unlocks at 1, 3, 5, 8 and 12 deliveries. Open **Wash** and tap or swipe the mud off either vehicle. Use **Finds** to look again at animals you have spotted and treasures you have dug up.
+- Tap **Sponge** beside the scoop button to wash the vehicles right on the job site. Swipe the cab, tracks, bucket and truck to reveal the paint. Tap **Done** to keep digging. Scooping and tipping pick up fresh mud.
+- In the garage, pick new digger paint as it unlocks at 1, 3, 5, 8 and 12 deliveries. Use **Finds** to look again at animals you have spotted and treasures you have dug up.
 - The animals idle on their own. Tap the bear to see it walk and sniff, the hare to make it leap, or the whale to see it blow. A second tap makes the rescued whale splash its tail. Tap the snail in her close-up to see her tuck in and peek out. Beep the horn and the robin flies off the cab. Sparkles mark buried finds. Each site has three, available from the start, after one delivery and after three.
 - Each device remembers its sites, truck loads, colors, mud and finds. Open `/?play=whale-rescue` to try the rescue immediately in a practice session with its own temporary progress.
 

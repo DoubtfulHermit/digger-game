@@ -41,6 +41,7 @@ function Visitor({
   return (
     <button
       className={'wild-visitor animal-' + id}
+      disabled={paused}
       aria-label={animals[id].name}
       title={animals[id].name}
       onClick={() => {
