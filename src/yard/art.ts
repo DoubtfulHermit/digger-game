@@ -10,11 +10,13 @@ import effectSheet from './assets/action-effects.webp';
 import { paintCove } from './cove';
 import { layout, truckHeightRatio, type Layout } from './layout';
 import { paints, type Paint } from './garage';
-import { type Dirt, type MudMask } from './mud';
+import { dirty, type Cleaning, type Vehicle } from './mud';
 import { coating, paintMud, recordWashSurface, type WashDrawing } from './mudPaint';
 import diggerMud from './assets/digger-mud.webp';
 import truckMud from './assets/truck-mud.webp';
 import bucketMud from './assets/bucket-mud.webp';
+import boomMud from './assets/boom-mud.webp';
+import stickMud from './assets/stick-mud.webp';
 import {
   buriedSpot,
   clamp,
@@ -31,6 +33,8 @@ export const vehicleUrls = {
   diggerMud,
   truckMud,
   bucketMud,
+  boomMud,
+  stickMud,
   excavator: excavatorUrl,
   truck: truckUrl,
   robin: sheets.robin,
@@ -235,13 +239,13 @@ function reward(c: Ctx, l: Layout, site: SiteId, deliveries: number, reveal: num
 
 function truck(
   c: Ctx,
-  l: Layout,
+  l: Pick<Layout, 'truckX' | 'truckW' | 'truckBase'>,
   images: Vehicles,
   load: number,
   travel: number,
   bounce: number,
   colors: Colors,
-  mud: MudMask,
+  cleaning: Cleaning,
   wash?: WashDrawing,
 ) {
   const body = images.truck;
@@ -277,7 +281,7 @@ function truck(
     }
   }
   if (body.naturalWidth) {
-    const clay = coating(images.truckMud, 'truck', mud);
+    const clay = coating(images.truckMud, 'truck', cleaning);
     recordWashSurface(c, 'truck', x, top, w, h, wash);
     type Rect = [x: number, y: number, width: number, height: number];
     function panel(source: Rect, destination: Rect) {
@@ -371,7 +375,9 @@ function poses(l: Layout, yard: Yard) {
   return { pose, p };
 }
 
-function armLink(c: Ctx, a: Point, b: Point, width: number, boom: boolean, paint: Paint) {
+type ArmCoat = { images: Vehicles; cleaning: Cleaning; wash?: WashDrawing };
+
+function armLink(c: Ctx, a: Point, b: Point, width: number, boom: boolean, paint: Paint, coat?: ArmCoat) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   c.save();
   c.translate(a.x, a.y);
@@ -420,17 +426,30 @@ function armLink(c: Ctx, a: Point, b: Point, width: number, boom: boolean, paint
   }
   bolt(c, len * 0.11, width * 0.76, width * 0.16);
   bolt(c, len * 0.88, width * 0.64, width * 0.14);
+  if (coat) {
+    paintMud(
+      c,
+      boom ? coat.images.boomMud : coat.images.stickMud,
+      boom ? 'boom' : 'stick',
+      coat.cleaning,
+      0,
+      width * (boom ? -1.9 : -0.72),
+      len,
+      width * (boom ? 2.85 : 1.62),
+      coat.wash,
+    );
+  }
   c.restore();
 }
 
 function excavatorArm(
   c: Ctx,
-  l: Layout,
+  l: Pick<Layout, 'pivot' | 'boom' | 'stick' | 'compact'>,
   pose: Pose,
   filled: boolean,
   colors: Colors,
   paint: Paint,
-  bucket?: { image: HTMLImageElement; mud: MudMask; wash?: WashDrawing },
+  coat?: ArmCoat,
 ) {
   const a = l.pivot,
     dx = pose.x - a.x,
@@ -442,8 +461,8 @@ function excavatorArm(
     Math.acos(clamp((l.boom * l.boom + reach * reach - l.stick * l.stick) / (2 * l.boom * reach), -1, 1));
   const elbow = { x: a.x + Math.cos(shoulder) * l.boom, y: a.y + Math.sin(shoulder) * l.boom };
   const wrist = { x: a.x + Math.cos(angle) * reach, y: a.y + Math.sin(angle) * reach };
-  armLink(c, a, elbow, l.compact ? 19 : 23, true, paint);
-  armLink(c, elbow, wrist, l.compact ? 15 : 18, false, paint);
+  armLink(c, a, elbow, l.compact ? 19 : 23, true, paint, coat);
+  armLink(c, elbow, wrist, l.compact ? 15 : 18, false, paint, coat);
   bolt(c, elbow.x, elbow.y, l.compact ? 10 : 12);
   bolt(c, a.x, a.y, l.compact ? 10 : 12);
   c.save();
@@ -484,7 +503,7 @@ function excavatorArm(
   c.stroke();
   poly(c, [-42, 25, -49, 19, -46, 29, -36, 35], '#515958');
   line(c, 9, 13, 6, 30, '#667470', 2.5);
-  if (bucket) paintMud(c, bucket.image, 'bucket', bucket.mud, -50, -9, 70, 58, bucket.wash);
+  if (coat) paintMud(c, coat.images.bucketMud, 'bucket', coat.cleaning, -50, -9, 70, 58, coat.wash);
   bolt(c, 0, 0, 5.9);
   c.restore();
   return wrist;
@@ -512,11 +531,10 @@ export function paintYard(
   hornAge: number,
   reduced: boolean,
   paint: Paint,
-  dirt: Dirt,
+  cleaning: Cleaning,
   aim?: Aim,
   whaleAge = Infinity,
   whaleCalls = 0,
-  wash?: WashDrawing,
 ) {
   c.save();
   if (site === 'canyon') canyonPebbles(c, l);
@@ -537,8 +555,6 @@ export function paintYard(
           reduced,
         )
       : undefined;
-  const parkedWithLoad = wash && yard.phase === 'holding';
-  if (wash) yard = { ...yard, phase: 'ready', elapsed: 0 };
   c.translate(l.left, l.base);
   c.scale(l.scale, l.scale);
   c.lineCap = 'round';
@@ -591,8 +607,7 @@ export function paintYard(
       : Math.sin(departure * 75) * Math.sin(departure * Math.PI) * 2.1 +
           Math.sin(impact * Math.PI * 3) * Math.exp(-impact * 3) * 8,
     colors,
-    dirt.truck,
-    wash,
+    cleaning,
   );
   const cutting = yard.phase === 'scooping' ? ease((p - 0.4) / 0.24) : 0;
   const piling = yard.phase === 'piling' ? ease((p - 0.53) / 0.23) : 0;
@@ -635,28 +650,12 @@ export function paintYard(
     !reduced && yard.phase === 'scooping' ? Math.sin(p * Math.PI * 4) * Math.sin(p * Math.PI) * 2.1 : 0;
   const jiggle =
     rock + (hornAge < 420 && !reduced ? Math.sin(hornAge * 0.04) * (1 - hornAge / 420) * 1.8 : 0);
-  drawBody(c, images, paint, l.bodyX, -l.bodyW * 0.835 + jiggle, l.bodyW, l.bodyW * 0.835);
-  paintMud(
-    c,
-    images.diggerMud,
-    'digger',
-    dirt.digger,
-    l.bodyX,
-    -l.bodyW * 0.835 + jiggle,
-    l.bodyW,
-    l.bodyW * 0.835,
-    wash,
-  );
+  coatedDigger(c, images, paint, cleaning, l.bodyX, jiggle, l.bodyW);
   const filled =
-    parkedWithLoad ||
     yard.phase === 'holding' ||
     (yard.phase === 'scooping' && p > 0.53) ||
     ((yard.phase === 'tipping' || yard.phase === 'piling') && p < 0.58);
-  const wrist = excavatorArm(c, l, pose, filled, colors, paint, {
-    image: images.bucketMud,
-    mud: dirt.bucket,
-    wash,
-  });
+  const wrist = excavatorArm(c, l, pose, filled, colors, paint, { images, cleaning });
   if ((yard.phase === 'tipping' || yard.phase === 'piling') && p > 0.5 && p < 0.75) {
     const land =
       yard.phase === 'piling'
@@ -702,7 +701,7 @@ export function paintYard(
     c.stroke();
     c.setLineDash([]);
     arrow(c, x, y - 12, 0);
-  } else if (!wash && (yard.phase === 'ready' || yard.phase === 'holding')) {
+  } else if (yard.phase === 'ready' || yard.phase === 'holding') {
     const isFull = yard.phase === 'holding';
     const hidden = buriedSpot(yard),
       spotX = l.pileX + ((hidden ?? 0.5) - 0.5) * l.pileW;
@@ -752,6 +751,118 @@ function drawBody(c: Ctx, images: Vehicles, paint: Paint, x: number, y: number, 
     c.drawImage(images.excavator, x, y, w, h);
 }
 
+function coatedDigger(
+  c: Ctx,
+  images: Vehicles,
+  paint: Paint,
+  cleaning: Cleaning,
+  x: number,
+  base: number,
+  w: number,
+  wash?: WashDrawing,
+) {
+  const h = w * 0.835;
+  drawBody(c, images, paint, x, base - h, w, h);
+  paintMud(c, images.diggerMud, 'digger', cleaning, x, base - h, w, h, wash);
+}
+
+function washPad(c: Ctx, w: number, h: number, base: number, span: number, wet: boolean) {
+  const left = (w - span) / 2;
+  const far = base - Math.min(38, h * 0.1);
+  const near = Math.min(h - 5, base + Math.min(61, h * 0.14));
+  const inset = span * 0.09;
+  const tone = c.createLinearGradient(0, far, 0, near);
+  tone.addColorStop(0, '#9cb2a2eb');
+  tone.addColorStop(1, '#c7d7bbf0');
+  c.save();
+  c.beginPath();
+  c.moveTo(left + inset + 10, far);
+  c.lineTo(left + span - inset - 10, far);
+  c.quadraticCurveTo(left + span - inset, far, left + span - inset + 6, far + 7);
+  c.lineTo(left + span, near - 10);
+  c.quadraticCurveTo(left + span + 5, near, left + span - 10, near);
+  c.lineTo(left + 10, near);
+  c.quadraticCurveTo(left - 5, near, left, near - 10);
+  c.lineTo(left + inset - 6, far + 7);
+  c.quadraticCurveTo(left + inset, far, left + inset + 10, far);
+  c.closePath();
+  c.fillStyle = tone;
+  c.fill();
+  c.strokeStyle = '#5c7767a8';
+  c.lineWidth = Math.max(1.7, h * 0.007);
+  c.stroke();
+  c.clip();
+  for (let i = 0; i < 145; i++) {
+    const x = left + span * grain(i + 122),
+      y = far + (near - far) * grain(i + 367);
+    ellipse(c, x, y, 0.5 + grain(i) * 1.75, 0.34 + grain(i + 77) * 0.9, i % 4 ? '#eef2cf67' : '#54706336');
+  }
+  if (wet) {
+    for (let i = 0; i < 3; i++) {
+      const x = left + span * (0.25 + 0.24 * i),
+        y = base + (near - base) * (0.46 + 0.12 * (i % 2));
+      const radius = span * (0.075 + 0.032 * (i % 2));
+      ellipse(c, x, y, radius, Math.min(8, h * 0.023), '#78b9b8a6');
+      line(c, x - radius * 0.61, y, x + radius * 0.24, y, '#eaf3d9aa', 1.4);
+    }
+  }
+  const drain = left + span * 0.81,
+    foot = near - Math.min(9, (near - base) / 3);
+  line(c, drain - span * 0.048, foot, drain + span * 0.048, foot, '#718b7bd9', Math.max(5, h * 0.017));
+  for (let i = -3; i <= 3; i++) {
+    const x = drain + i * span * 0.012;
+    line(c, x - 1, foot - 1.5, x + 1, foot + 1.5, '#465f56', 1.4);
+  }
+  c.restore();
+}
+
+export function paintWash(
+  c: Ctx,
+  w: number,
+  h: number,
+  vehicle: Vehicle,
+  yard: Yard,
+  site: SiteId,
+  images: Vehicles,
+  paint: Paint,
+  cleaning: Cleaning,
+  wash: WashDrawing,
+  rinsing: boolean,
+) {
+  const isDigger = vehicle === 'digger';
+  const narrow = w / h < 1.25;
+  const width = isDigger ? (narrow ? 345 : 478) : 283;
+  const height = isDigger ? 215 : 151;
+  const scale = Math.min((w * (narrow ? 0.9 : 0.88)) / width, (h * 0.87) / height);
+  const base = (h + (height - 13) * scale) / 2;
+  const span = Math.min(w * 0.96, Math.max(w * 0.6, (width + 36) * scale));
+  washPad(c, w, h, base, span, rinsing || dirty(cleaning.suds, vehicle));
+
+  c.save();
+  c.translate((w - width * scale) / 2, base);
+  c.scale(scale, scale);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  const colors = sites[site].colors;
+  if (isDigger) {
+    const x = 5,
+      bodyW = 245;
+    shadow(c, x + bodyW * 0.52, -1, bodyW * 0.55, 9);
+    coatedDigger(c, images, paint, cleaning, x, 0, bodyW, wash);
+    const arm = {
+      compact: false,
+      pivot: { x: x + bodyW * 0.857, y: -bodyW * 0.4 },
+      boom: narrow ? 114 : 150,
+      stick: narrow ? 101 : 130,
+    };
+    const pose = { x: narrow ? 297 : 458, y: narrow ? -52 : -77, angle: narrow ? -0.07 : 0.25 };
+    excavatorArm(c, arm, pose, yard.phase === 'holding', colors, paint, { images, cleaning, wash });
+  } else {
+    truck(c, { truckX: 0, truckW: width, truckBase: 0 }, images, yard.load, 0, 0, colors, cleaning, wash);
+  }
+  c.restore();
+}
+
 let sprites: Vehicles | undefined;
 export function loadSprites(site?: SiteId): Vehicles {
   if (!sprites) {
@@ -764,6 +875,8 @@ export function loadSprites(site?: SiteId): Vehicles {
       diggerMud: load(diggerMud),
       truckMud: load(truckMud),
       bucketMud: load(bucketMud),
+      boomMud: load(boomMud),
+      stickMud: load(stickMud),
       excavator: load(vehicleUrls.excavator),
       truck: load(vehicleUrls.truck),
       robin: load(vehicleUrls.robin),

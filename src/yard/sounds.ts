@@ -1,4 +1,15 @@
-export type Cue = 'scoop' | 'tip' | 'arrive' | 'away' | 'horn' | 'wash' | 'blow' | 'splash';
+export type Cue =
+  | 'scoop'
+  | 'tip'
+  | 'arrive'
+  | 'away'
+  | 'horn'
+  | 'wash'
+  | 'rinse'
+  | 'mud'
+  | 'clean'
+  | 'blow'
+  | 'splash';
 
 export class YardAudio {
   private context?: AudioContext;
@@ -91,7 +102,15 @@ export class YardAudio {
       this.hornAt = now;
       tone(277, 261, 0.22, 0, 0.1, 'triangle');
       tone(349, 330, 0.32, 0.14, 0.075, 'triangle');
-    } else if (cue === 'scoop' || cue === 'tip' || cue === 'wash' || cue === 'blow' || cue === 'splash') {
+    } else if (
+      cue === 'scoop' ||
+      cue === 'tip' ||
+      cue === 'wash' ||
+      cue === 'rinse' ||
+      cue === 'mud' ||
+      cue === 'blow' ||
+      cue === 'splash'
+    ) {
       const source = ctx.createBufferSource(),
         gain = ctx.createGain(),
         filter = ctx.createBiquadFilter();
@@ -102,23 +121,27 @@ export class YardAudio {
       }
       source.buffer = this.noise;
       filter.type = 'bandpass';
-      const water = cue === 'blow' || cue === 'splash';
-      filter.frequency.value =
-        cue === 'blow'
-          ? 1180
-          : cue === 'splash'
-            ? 1850
-            : cue === 'wash'
-              ? 1550
-              : cue === 'scoop'
-                ? 510
-                : 1050;
+      const water = cue === 'blow' || cue === 'splash' || cue === 'rinse';
+      filter.frequency.value = {
+        blow: 1180,
+        splash: 1850,
+        rinse: 2400,
+        mud: 680,
+        wash: 1550,
+        scoop: 510,
+        tip: 1050,
+      }[cue];
       filter.Q.value = 0.65;
-      const start = now + (cue === 'wash' ? 0 : cue === 'scoop' || cue === 'splash' ? 0.29 : 0.48);
-      const length = cue === 'blow' ? 0.83 : 0.49;
-      if (water) filter.frequency.exponentialRampToValueAtTime(cue === 'blow' ? 480 : 650, start + length);
+      const delay = { blow: 0.48, splash: 0.29, rinse: 0, mud: 0, wash: 0, scoop: 0.29, tip: 0.48 }[cue];
+      const start = now + delay;
+      const length = cue === 'blow' ? 0.83 : cue === 'rinse' ? 0.25 : 0.49;
+      if (water || cue === 'mud')
+        filter.frequency.exponentialRampToValueAtTime(
+          cue === 'rinse' ? 950 : cue === 'mud' ? 240 : cue === 'blow' ? 480 : 650,
+          start + length,
+        );
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.13, start + 0.09);
+      gain.gain.linearRampToValueAtTime(cue === 'rinse' ? 0.085 : 0.13, start + 0.09);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
       source.connect(filter);
       filter.connect(gain);
@@ -130,7 +153,9 @@ export class YardAudio {
         gain.disconnect();
         filter.disconnect();
       };
-      if (!water && cue !== 'wash') tone(112, cue === 'scoop' ? 157 : 95, 0.34, 0, 0.065, 'triangle');
+      if (cue === 'scoop' || cue === 'tip') tone(112, cue === 'scoop' ? 157 : 95, 0.34, 0, 0.065, 'triangle');
+    } else if (cue === 'clean') {
+      [523, 659, 784].forEach((hz, i) => tone(hz, hz, 0.25, i * 0.085, 0.075));
     } else if (cue === 'away') {
       [392, 494, 587].forEach((hz, i) => tone(hz, hz, 0.26, i * 0.13, 0.075));
     } else {

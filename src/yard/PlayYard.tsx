@@ -5,7 +5,6 @@ import {
   Check,
   ChevronRight,
   Construction,
-  Droplets,
   HardHat,
   Map,
   Megaphone,
@@ -31,7 +30,8 @@ import { Playfield } from './Playfield';
 import { landscapes } from './art';
 import { Garage, Sticker, type GarageTab } from './Garage';
 import { paints, readGarage, storeGarage, type Paint } from './garage';
-import { addMud, muddy, dirty, cleanPercent, type Dirt } from './mud';
+import { dirty, soilVehicle, type Cleaning, type Vehicle, type WashTool } from './mud';
+import { WashBay, WashDeck } from './WashBay';
 import sponge from './assets/sponge.webp';
 import { AnimalSprite } from './AnimalSprite';
 import { Wildlife, animals, type Animal } from './Wildlife';
@@ -98,7 +98,8 @@ function Dialog({ title, children, onClose }: { title: string; children: ReactNo
 }
 
 export function PlayYard() {
-  const [practice] = useState(() => new URLSearchParams(location.search).get('play') === 'whale-rescue');
+  const [entry] = useState(() => new URLSearchParams(location.search).get('play'));
+  const practice = entry === 'whale-rescue';
   const [initial] = useState(() => {
     const saved = readSave();
     if (practice) {
@@ -111,9 +112,16 @@ export function PlayYard() {
   const total = trips(yards.current);
   const [garage] = useState(() => readGarage(total));
   const [paint, setPaint] = useState(garage.paint),
-    [dirt, setDirt] = useState(garage.dirt),
+    [cleaning, setCleaning] = useState(garage.cleaning),
     [seen, setSeen] = useState(garage.seen);
-  const [washing, setWashing] = useState(false);
+  const [washVehicle, setWashVehicle] = useState<Vehicle | null>(entry === 'wash' ? 'digger' : null);
+  const [washTool, setWashTool] = useState<WashTool>(() =>
+    entry === 'wash' && !dirty(garage.cleaning.dirt, 'digger') && dirty(garage.cleaning.suds, 'digger')
+      ? 'hose'
+      : 'sponge',
+  );
+  const [washCycle, setWashCycle] = useState(0);
+  const lastVehicle = useRef<Vehicle>('digger');
   const lastWashSound = useRef(-Infinity);
   const [garageTab, setGarageTab] = useState<GarageTab>('paint');
   const [study, setStudy] = useState<Animal>('snail');
@@ -124,8 +132,8 @@ export function PlayYard() {
     initial.site === 'cove' && !practice && total < COVE_TRIPS ? 'pinewood' : initial.site,
   );
   useEffect(() => {
-    if (!practice) storeGarage(paint, dirt, seen);
-  }, [paint, dirt, seen, practice]);
+    if (!practice) storeGarage(paint, cleaning, seen);
+  }, [paint, cleaning, seen, practice]);
   useEffect(() => {
     if (!notice) return;
     const t = window.setTimeout(() => setNotice(null), 6500);
@@ -166,7 +174,7 @@ export function PlayYard() {
     (previous: Phase) => {
       const current = yards.current[site];
       if (previous === 'scooping') {
-        setDirt((d) => ({ ...d, digger: addMud('digger', d.digger), bucket: addMud('bucket', d.bucket) }));
+        setCleaning((current) => soilVehicle(current, 'digger'));
         if (current.justFound) {
           setNotice({ kind: 'find', site, index: current.finds - 1 });
           if (sound) audio.play('arrive');
@@ -178,7 +186,7 @@ export function PlayYard() {
         if (!practice && count === COVE_TRIPS) setNotice({ kind: 'cove' });
         else if (unlocked) setNotice({ kind: 'paint', paint: unlocked });
       }
-      if (previous === 'tipping') setDirt((d) => ({ ...d, truck: addMud('truck', d.truck) }));
+      if (previous === 'tipping') setCleaning((current) => soilVehicle(current, 'truck'));
       if (sound && previous === 'tipping') {
         if (current.phase === 'delivery') audio.play('away');
         if (counting) audio.count(current.load);
@@ -204,7 +212,7 @@ export function PlayYard() {
   }, [audio]);
 
   const doAction = (spot?: number) => {
-    if (paused || washing || !act(yard, spot)) return;
+    if (paused || washVehicle || !act(yard, spot)) return;
     if (sound) {
       audio.unlock();
       audio.play(yard.phase === 'scooping' ? 'scoop' : 'tip');
@@ -248,7 +256,7 @@ export function PlayYard() {
   const choose = (next: SiteId) => {
     if (next === 'cove' && !practice && total < COVE_TRIPS) return;
     setNotice(null);
-    setWashing(false);
+    setWashVehicle(null);
     setSite(next);
     setPanel(null);
     if (sound) {
@@ -271,30 +279,39 @@ export function PlayYard() {
       }
     }
   };
-  const washHint =
-    !dirty(dirt, 'digger') && !dirty(dirt, 'truck')
-      ? 'All clean!'
-      : !dirty(dirt, 'digger')
-        ? 'Wipe the truck'
-        : !dirty(dirt, 'truck')
-          ? dirt.digger.some(Boolean)
-            ? 'Wipe the digger'
-            : 'Wipe the bucket'
-          : 'Swipe the muddy vehicles';
+  const selectWashVehicle = (vehicle: Vehicle) => {
+    if (vehicle === washVehicle) return;
+    lastVehicle.current = vehicle;
+    setWashVehicle(vehicle);
+    setWashTool(!dirty(cleaning.dirt, vehicle) && dirty(cleaning.suds, vehicle) ? 'hose' : 'sponge');
+  };
   const equipSponge = () => {
     setNotice(null);
-    setWashing(true);
+    const last = lastVehicle.current;
+    const other = last === 'digger' ? 'truck' : 'digger';
+    const needsWash = (id: Vehicle) => dirty(cleaning.dirt, id) || dirty(cleaning.suds, id);
+    selectWashVehicle(needsWash(last) || !needsWash(other) ? last : other);
     open(null);
   };
-  const wash = (next: Dirt) => {
-    setDirt(next);
-    if (!sound) return;
-    const finished = !dirty(next, 'digger') && !dirty(next, 'truck');
+  const moreMud = () => {
+    if (!washVehicle) return;
+    setCleaning((current) => soilVehicle(current, washVehicle, true));
+    setWashTool('sponge');
+    setWashCycle((cycle) => cycle + 1);
+    if (sound) {
+      audio.unlock();
+      audio.play('mud');
+    }
+  };
+  const wash = (next: Cleaning, changed: boolean) => {
+    if (changed) setCleaning(next);
+    if (!sound || !washVehicle) return;
+    const finished = changed && !dirty(next.dirt, washVehicle) && !dirty(next.suds, washVehicle);
     const now = performance.now();
-    if (finished || now - lastWashSound.current > 180) {
+    if (finished || now - lastWashSound.current > 195) {
       lastWashSound.current = now;
       audio.unlock();
-      audio.play(finished ? 'arrive' : 'wash');
+      audio.play(finished ? 'clean' : washTool === 'hose' ? 'rinse' : 'wash');
     }
   };
   const meet = (id: Animal, cue?: 'blow' | 'splash') => {
@@ -316,7 +333,7 @@ export function PlayYard() {
     yards.current.cove = replayRescue(yards.current.cove);
     setNotice(null);
     setPanel(null);
-    setWashing(false);
+    setWashVehicle(null);
     refresh((n) => n + 1);
   };
   const activateNotice = () => {
@@ -362,142 +379,148 @@ export function PlayYard() {
       </header>
 
       <section className="yard-cabinet" aria-label="Excavator play yard">
-        <div className={'yard-window site-' + site + (washing ? ' is-washing' : '')}>
-          <Playfield
-            site={site}
-            paint={paint}
-            dirt={dirt}
-            washing={washing}
-            onWash={wash}
-            yard={yard}
-            paused={paused}
-            onStep={onStep}
-            onDig={doAction}
-            onHorn={honk}
-            hornSequence={hornSequence}
-            onWhale={meet}
-          />
-          <Wildlife site={site} horn={hornSequence} paused={paused || washing} onMeet={meet} />
-          <div className="yard-hud">
-            <div className="site-plaque">
-              <span className="site-stamp">{washing ? <Droplets /> : <SiteIcon />}</span>
-              <div>
-                <h2>{sites[site].name}</h2>
-                <p>{washing ? washHint : hint}</p>
+        <div className={'yard-window site-' + site}>
+          <div className="yard-world" inert={!!washVehicle}>
+            <Playfield
+              site={site}
+              paint={paint}
+              cleaning={cleaning}
+              yard={yard}
+              paused={paused || !!washVehicle}
+              onStep={onStep}
+              onDig={doAction}
+              onHorn={honk}
+              hornSequence={hornSequence}
+              onWhale={meet}
+            />
+            <Wildlife site={site} horn={hornSequence} paused={paused || !!washVehicle} onMeet={meet} />
+            <div className="yard-hud">
+              <div className="site-plaque">
+                <span className="site-stamp">
+                  <SiteIcon />
+                </span>
+                <div>
+                  <h2>{sites[site].name}</h2>
+                  <p>{hint}</p>
+                </div>
               </div>
-            </div>
-            {washing ? (
-              dirty(dirt, 'digger') || dirty(dirt, 'truck') ? (
-                <div className="load-card wash-gauge">
-                  <Droplets />
+              {canRepeat ? (
+                <button className="load-card rescue-again" onClick={restartRescue}>
+                  <RotateCcw /> Rescue again
+                </button>
+              ) : (
+                <div
+                  className={'load-card' + (rescuing ? ' channel-meter' : '')}
+                  role="meter"
+                  aria-label={rescuing ? 'Channel cleared' : 'Truck load'}
+                  aria-valuemin={0}
+                  aria-valuemax={CAPACITY}
+                  aria-valuenow={yard.load}
+                >
+                  {rescuing ? <Waves /> : <Truck />}
                   <div>
-                    <label className="load-label" htmlFor="wash-progress">
-                      Getting clean
-                    </label>
-                    <progress id="wash-progress" max={100} value={cleanPercent(dirt)} />
+                    <span className="load-label">{rescuing ? 'Clear the sand' : 'Truck load'}</span>
+                    <span className="load-slots">
+                      {[0, 1, 2].map((n) => (
+                        <i key={n} className={n < yard.load ? 'loaded' : ''} />
+                      ))}
+                    </span>
                   </div>
                 </div>
-              ) : (
-                <button className="load-card mud-again" onClick={() => setDirt(muddy)}>
-                  <RotateCcw /> Get muddy again
+              )}
+              {notice && (
+                <button
+                  className="yard-notice"
+                  onClick={activateNotice}
+                  aria-label={
+                    notice.kind === 'animal' ? 'Look closer at ' + animals[notice.id].name : undefined
+                  }
+                >
+                  {notice.kind === 'find' ? (
+                    <>
+                      <Sticker site={notice.site} index={notice.index} />
+                      <span>Found {finds[notice.site][notice.index].toLowerCase()}!</span>
+                    </>
+                  ) : notice.kind === 'paint' ? (
+                    <>
+                      <Paintbrush style={{ color: notice.paint.shade }} />
+                      <span>Try {notice.paint.name.toLowerCase()}!</span>
+                    </>
+                  ) : notice.kind === 'cove' ? (
+                    <>
+                      <Waves />
+                      <span>Visit Whale Cove!</span>
+                    </>
+                  ) : (
+                    <>
+                      <PawPrint />
+                      <span>{animals[notice.id].name}</span>
+                    </>
+                  )}
+                  <ChevronRight size={16} />
                 </button>
-              )
-            ) : canRepeat ? (
-              <button className="load-card rescue-again" onClick={restartRescue}>
-                <RotateCcw /> Rescue again
-              </button>
-            ) : (
-              <div
-                className={'load-card' + (rescuing ? ' channel-meter' : '')}
-                role="meter"
-                aria-label={rescuing ? 'Channel cleared' : 'Truck load'}
-                aria-valuemin={0}
-                aria-valuemax={CAPACITY}
-                aria-valuenow={yard.load}
-              >
-                {rescuing ? <Waves /> : <Truck />}
-                <div>
-                  <span className="load-label">{rescuing ? 'Clear the sand' : 'Truck load'}</span>
-                  <span className="load-slots">
-                    {[0, 1, 2].map((n) => (
-                      <i key={n} className={n < yard.load ? 'loaded' : ''} />
-                    ))}
-                  </span>
-                </div>
-              </div>
-            )}
-            {!washing && notice && (
-              <button
-                className="yard-notice"
-                onClick={activateNotice}
-                aria-label={
-                  notice.kind === 'animal' ? 'Look closer at ' + animals[notice.id].name : undefined
-                }
-              >
-                {notice.kind === 'find' ? (
-                  <>
-                    <Sticker site={notice.site} index={notice.index} />
-                    <span>Found {finds[notice.site][notice.index].toLowerCase()}!</span>
-                  </>
-                ) : notice.kind === 'paint' ? (
-                  <>
-                    <Paintbrush style={{ color: notice.paint.shade }} />
-                    <span>Try {notice.paint.name.toLowerCase()}!</span>
-                  </>
-                ) : notice.kind === 'cove' ? (
-                  <>
-                    <Waves />
-                    <span>Visit Whale Cove!</span>
-                  </>
-                ) : (
-                  <>
-                    <PawPrint />
-                    <span>{animals[notice.id].name}</span>
-                  </>
-                )}
-                <ChevronRight size={16} />
-              </button>
-            )}
+              )}
+            </div>
+            <span className="visually-hidden" role="status">
+              {hint + '. ' + yard.load + ' of ' + CAPACITY + ' scoops in the truck.'}
+            </span>
           </div>
-          <span className="visually-hidden" role="status">
-            {washing ? washHint : hint + '. ' + yard.load + ' of ' + CAPACITY + ' scoops in the truck.'}
-          </span>
+          {washVehicle && (
+            <WashBay
+              vehicle={washVehicle}
+              cycle={washCycle}
+              tool={washTool}
+              site={site}
+              yard={yard}
+              paint={paint}
+              cleaning={cleaning}
+              paused={paused}
+              onVehicle={selectWashVehicle}
+              onStroke={wash}
+            />
+          )}
         </div>
 
         <div className="control-deck">
           <i className="deck-screw left" aria-hidden="true" />
           <i className="deck-screw right" aria-hidden="true" />
-          <div className="deck-buttons">
-            <button className="toy-button side-button horn-button" onClick={honk} aria-label="Beep the horn">
-              <Megaphone />
-              <span>Horn</span>
-            </button>
-            <button
-              className={
-                'toy-button action-button' + (washing ? ' done-washing' : tipping ? ' tip-button' : '')
-              }
-              onClick={() => (washing ? setWashing(false) : doAction())}
-              aria-disabled={!washing && busy}
-              aria-label={washing ? 'Done washing' : actionText}
-            >
-              {washing ? <Check /> : <ActionIcon />}
-              <span>{washing ? 'Done' : actionText}</span>
-            </button>
-            <button
-              type="button"
-              className="toy-button side-button sponge-button"
-              aria-label="Sponge"
-              aria-pressed={washing}
-              onClick={() => (washing ? setWashing(false) : equipSponge())}
-            >
-              <img src={sponge} alt="" draggable={false} />
-              <span>Sponge</span>
-            </button>
-            <button className="toy-button side-button sites-button" onClick={() => open('sites')}>
-              <Map />
-              <span>Job sites</span>
-            </button>
-          </div>
+          {washVehicle ? (
+            <WashDeck
+              tool={washTool}
+              needsRinse={!dirty(cleaning.dirt, washVehicle) && dirty(cleaning.suds, washVehicle)}
+              onTool={setWashTool}
+              onDone={() => setWashVehicle(null)}
+              onMud={moreMud}
+            />
+          ) : (
+            <div className="deck-buttons">
+              <button
+                className="toy-button side-button horn-button"
+                onClick={honk}
+                aria-label="Beep the horn"
+              >
+                <Megaphone />
+                <span>Horn</span>
+              </button>
+              <button
+                className={'toy-button action-button' + (tipping ? ' tip-button' : '')}
+                onClick={() => doAction()}
+                aria-disabled={busy}
+                aria-label={actionText}
+              >
+                <ActionIcon />
+                <span>{actionText}</span>
+              </button>
+              <button type="button" className="toy-button side-button sponge-button" onClick={equipSponge}>
+                <img src={sponge} alt="" draggable={false} />
+                <span>Sponge</span>
+              </button>
+              <button className="toy-button side-button sites-button" onClick={() => open('sites')}>
+                <Map />
+                <span>Job sites</span>
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -583,9 +606,11 @@ export function PlayYard() {
             <Play fill="currentColor" /> Keep playing
           </button>
           <p className="play-hint">
-            {site === 'cove'
-              ? 'Dig the sand beside the whale and tip it into the truck. Three scoops let the sea into the channel. Look closely at the whale’s tail for a tiny passenger.'
-              : 'Tap or drag across the pile to choose where to scoop. Tip a full bucket onto the pile to build a hill, or into the truck to send it on its way.'}
+            {washVehicle
+              ? 'Wipe the mud with the sponge, then wash the bubbles away with the hose.'
+              : site === 'cove'
+                ? 'Dig the sand beside the whale and tip it into the truck. Three scoops let the sea into the channel. Look closely at the whale’s tail for a tiny passenger.'
+                : 'Tap or drag across the pile to choose where to scoop. Tip a full bucket onto the pile to build a hill, or into the truck to send it on its way.'}
           </p>
           <div className="settings-list">
             {site === 'cove' && yard.rescue === 'free' && (

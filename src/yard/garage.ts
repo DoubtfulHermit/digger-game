@@ -1,4 +1,4 @@
-import { restoreMud, type Dirt } from './mud';
+import { restoreCleaning, type Cleaning, type MudPart } from './mud';
 
 export const paints = [
   { id: 'yellow', name: 'Sunshine yellow', trips: 0, color: '#f5bc38', shade: '#c18222', shine: '#ffdc76' },
@@ -9,8 +9,13 @@ export const paints = [
   { id: 'pink', name: 'Petal pink', trips: 12, color: '#e68ba2', shade: '#a45671', shine: '#fbc3cd' },
 ] as const;
 export type Paint = (typeof paints)[number];
-export function readGarage(total: number): { paint: Paint; dirt: Dirt; seen: string[] } {
-  let data: { paint?: unknown; dirt?: Partial<Record<keyof Dirt, unknown>>; seen?: unknown } = {};
+export function readGarage(total: number): { paint: Paint; cleaning: Cleaning; seen: string[] } {
+  let data: {
+    paint?: unknown;
+    dirt?: Partial<Record<MudPart, unknown>>;
+    suds?: Partial<Record<MudPart, unknown>>;
+    seen?: unknown;
+  } = {};
   try {
     data = JSON.parse(localStorage.getItem('little-digger-garage-v1') || '{}') || {};
   } catch {}
@@ -25,18 +30,11 @@ export function readGarage(total: number): { paint: Paint; dirt: Dirt; seen: str
         ]
       : [],
     paint: paints.find((p) => p.id === data.paint && total >= p.trips) || paints[0],
-    dirt: {
-      digger: restoreMud('digger', data.dirt?.digger),
-      truck: restoreMud('truck', data.dirt?.truck),
-      bucket: restoreMud(
-        'bucket',
-        data.dirt?.bucket ?? (typeof data.dirt?.digger === 'number' ? data.dirt.digger : undefined),
-      ),
-    },
+    cleaning: restoreCleaning(data.dirt, data.suds),
   };
 }
-export function storeGarage(paint: Paint, dirt: Dirt, seen: string[]) {
+export function storeGarage(paint: Paint, cleaning: Cleaning, seen: string[]) {
   try {
-    localStorage.setItem('little-digger-garage-v1', JSON.stringify({ paint: paint.id, dirt, seen }));
+    localStorage.setItem('little-digger-garage-v1', JSON.stringify({ paint: paint.id, ...cleaning, seen }));
   } catch {}
 }

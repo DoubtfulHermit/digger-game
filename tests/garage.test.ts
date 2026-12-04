@@ -21,7 +21,13 @@ test('garage keeps previous whale sightings and unlocks saved paint at the earne
     assert.deepEqual(garage.seen, ['bear', 'humpback']);
     assert.equal(garage.paint.name, 'Whale blue');
     assert.equal(readGarage(2).paint.id, 'yellow');
-    assert.deepEqual(garage.dirt, { digger: clean, truck: muddy.truck, bucket: clean });
+    assert.deepEqual(garage.cleaning.dirt, {
+      digger: clean,
+      truck: muddy.truck,
+      bucket: clean,
+      boom: clean,
+      stick: clean,
+    });
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
     else Reflect.deleteProperty(globalThis, 'localStorage');
